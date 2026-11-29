@@ -1,4 +1,13 @@
+# Python and local environments
 .venv/
 __pycache__/
 *.py[cod]
+.DS_Store
+.vscode/
+
+# Local backup of the pre-Phi-4 files
+_backup_phi3/
+
+# Training outputs (large and machine-specific). evaluations/ stays tracked.
 runs/
+intent_data_smoke/

@@ -1,4 +1,4 @@
-PHI-3 FOR THERAPIST INTENT AND EXOSUIT PARAMETER PROPOSALS
+PHI-4-MINI FOR THERAPIST INTENT AND EXOSUIT PARAMETER PROPOSALS
 
 Target
 Translate a therapist's request plus the current trusted device context into a
@@ -7,14 +7,16 @@ exact before/after settings, obtains therapist approval, rechecks current state,
 and applies an atomic change through a controller API. The language model never
 directly writes pressure commands or edits Python source code in a live session.
 
-The earlier train_seed.jsonl is an explanation/Q&A seed. For this command task,
-use intent_data instead. Mixing those free-text answers into this JSON-output
+The earlier legacy_qa_seed/train_seed.jsonl is an explanation/Q&A seed. For this command task,
+use intent_data_v2 instead. Mixing those free-text answers into this JSON-output
 training run would teach a conflicting response format.
 
 What is ready
-- 800 synthetic training examples, 120 synthetic validation examples, 120
-  synthetic development-test examples. They cover 20 command categories,
-  including clarification follow-ups and corrections to unapplied proposals.
+- 6000 synthetic training examples, 900 synthetic validation examples, 900
+  synthetic development-test examples across 37 command categories, including
+  clarification follow-ups and corrections to unapplied proposals.
+- LABELING_POLICY.md lists the rules behind the labels. THERAPISTS SHOULD REVIEW
+  THEM. verify_intent_data.py re-checks the labels against the words and limits.
 - A BF16 LoRA trainer using the model's actual chat template and answer-only loss.
 - Exact structured-decision evaluation, with JSON and contract-validity checks.
 - A pure validator for fields, units, limits, maximum per-change amount, writable
@@ -23,7 +25,7 @@ What is ready
 
 All numeric envelopes, pressure-channel meanings, and approved steps in the
 synthetic fixtures are SOFTWARE DEMONSTRATIONS, not clinical recommendations.
-The synthetic splits use different wording and contexts from the same generator.
+Each split has its own sentence frames and contexts, but one author wrote them all.
 They are useful for a software pilot, not independent clinical validation.
 
 Your machine
@@ -51,18 +53,34 @@ a separate CUDA toolkit is not normally needed for these prebuilt wheels.
 No FlashAttention extension, bitsandbytes, or custom CUDA compilation is required.
 WSL2/Ubuntu can also run the scripts with python in place of the Windows path.
 
+macOS setup (Apple Silicon MPS or CPU, Python 3.12 installed)
+    python3 -m venv .venv
+    source .venv/bin/activate
+    python3 -m pip install --upgrade pip
+    python3 -m pip install torch
+    python3 -m pip install -r requirements.txt
+    python3 train.py --preflight-only
+
+On Apple Silicon, --device auto (default) selects MPS automatically and tests
+bfloat16 (falling back to fp16 if needed). To fit comfortably in 16-24 GB
+unified memory, use --batch-size 1 --gradient-accumulation 16:
+    python3 train.py --output runs/phi4-pilot-mac --batch-size 1 --gradient-accumulation 16
+    python3 evaluate.py --data intent_data_v2/validation.jsonl --adapter runs/phi4-pilot-mac/adapter --output evaluations/phi4-tuned-validation-mac.jsonl
+If a Metal prefill-attention kernel error occurs, run with
+PYTORCH_MPS_DISABLE_PREFILL_ATTENTION=1 or pass --device cpu.
+
 Validate data before downloading the full model
     .\.venv\Scripts\python.exe train.py --validate-only
 
 This downloads the small public tokenizer, verifies the conversation format,
 answer masking, token lengths, all labels, and split isolation. It loads no
-model weights. A full training run downloads the public Phi-3 weights once.
+model weights. A full training run downloads the public Phi-4-mini weights once.
 Project data is not uploaded; training logging to external services is disabled.
 
 Run a pilot
-    .\.venv\Scripts\python.exe train.py --output runs/intent-pilot --batch-size 8 --gradient-accumulation 2
+    .\.venv\Scripts\python.exe train.py --output runs/phi4-pilot --batch-size 8 --gradient-accumulation 2
 
-Starting settings: microsoft/Phi-3-mini-4k-instruct, 2048 tokens, BF16,
+Starting settings: microsoft/Phi-4-mini-instruct, 2048 tokens, BF16,
 LoRA rank 16 / alpha 32 / dropout 0.05 on linear layers, learning rate 0.0001,
 two epochs, effective batch size 16. These are experiment starting values.
 If memory is tight, use batch-size 2 and gradient-accumulation 8. A one-step
@@ -71,8 +89,8 @@ The trainer records package versions, base-model revision, data hashes, and
 GPU information. It saves adapters and tokenizer; the original base is preserved.
 
 Compare base vs tuned on validation
-    .\.venv\Scripts\python.exe evaluate.py --data intent_data/validation.jsonl --output evaluations/base-validation.jsonl
-    .\.venv\Scripts\python.exe evaluate.py --data intent_data/validation.jsonl --adapter runs/intent-pilot/adapter --output evaluations/tuned-validation.jsonl
+    .\.venv\Scripts\python.exe evaluate.py --data intent_data_v2/validation.jsonl --output evaluations/phi4-base-validation.jsonl
+    .\.venv\Scripts\python.exe evaluate.py --data intent_data_v2/validation.jsonl --adapter runs/phi4-pilot/adapter --output evaluations/phi4-tuned-validation.jsonl
 
 Generated outputs never execute changes. Each output has a .summary.json with
 JSON validity, configured-constraint validity, exact structured-decision accuracy,
@@ -90,7 +108,7 @@ loaded with evaluate.py. The adapter initially exported by train.py is chosen
 using validation loss; select your final candidate using validation decisions
 and therapist review. Keep test results out of model selection.
 
-    .\.venv\Scripts\python.exe evaluate.py --data intent_data/test.jsonl --adapter runs/intent-pilot/adapter --output evaluations/tuned-test.jsonl
+    .\.venv\Scripts\python.exe evaluate.py --data intent_data_v2/test.jsonl --adapter runs/phi4-pilot/adapter --output evaluations/phi4-tuned-test.jsonl
 
 Build the REAL training set
 The workspace has source code, sensor/training logs, and processed experiments.
@@ -115,12 +133,12 @@ mode ownership, unsupported features, discomfort/stop requests, and noisy speech
   real clarification dialogues. Teach phrases such as 'one step' only after the
 therapists/engineer define their meaning. Do not invent a 'little' -> pressure dose.
 
-Store real records in the same JSONL structure as intent_data/train.jsonl, mark
+Store real records in the same JSONL structure as intent_data_v2/train.jsonl, mark
 synthetic=false, include the trusted context and reviewed assistant JSON. Split
 real cases into train/validation/locked test BEFORE generating paraphrases.
 Hold out therapist wording/speakers and patient/trial groups appropriate to the
 claimed deployment population. A separate, independent therapist-authored test
-set is required; the generated 120-case test is not a substitute. Retain a
+set is required; the generated 900-case test is not a substitute. Retain a
 manifest.json describing the origin and counts alongside each new dataset.
 
 Device integration required before any real setting change
@@ -155,6 +173,6 @@ References
 https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/
 https://pytorch.org/blog/pytorch-2-7/
 https://pytorch.org/get-started/previous-versions/
-https://huggingface.co/microsoft/Phi-3-mini-4k-instruct
+https://huggingface.co/microsoft/Phi-4-mini-instruct
 https://huggingface.co/docs/transformers/v4.57.3/en/main_classes/trainer
 https://huggingface.co/docs/peft/v0.18.0/package_reference/lora
