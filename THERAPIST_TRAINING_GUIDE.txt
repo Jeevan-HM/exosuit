@@ -35,7 +35,7 @@ BF16 LoRA, not 4-bit quantization. Extra GPU capacity can improve throughput;
 correct therapist labels and capability definitions determine the target behavior.
 
 Windows setup (PowerShell, Python 3.12 installed)
-Copy this entire phi3_exosuit folder to the GPU PC and open PowerShell in it.
+Copy this entire phi4-exosuit folder to the GPU PC and open PowerShell in it.
 The pilot data is already included; the 70 GB archive is not needed to run it.
 
     nvidia-smi

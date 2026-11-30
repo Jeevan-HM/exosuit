@@ -7,7 +7,7 @@ Fine-tunes `microsoft/Phi-4-mini-instruct` (3.8B parameters) with LoRA (NVIDIA C
 ## Folder Layout
 
 ```text
-phi3-exosuite/
+phi4-exosuit/
 ├── README.md                              # Project overview and quickstart
 ├── THERAPIST_TRAINING_GUIDE.txt           # Full setup, training, and clinical data guide
 ├── VALIDATION.json                        # Snapshot of verified checks
