@@ -2,7 +2,7 @@
 
 This folder contains the OpenSim models, walking data, plots and local runtime.
 The other simulation engines have separate sibling folders in the parent
-`exosuite` directory.
+`exosuit` directory.
 
 ## Live OpenSim physics and knee angles
 
@@ -130,5 +130,5 @@ The OpenSim project has no runtime dependency on MuJoCo or SOFA.
 
 All source files and archived packages were relocated rather than deleted.
 Each moved simulation folder includes a `MOVE_MANIFEST.json` with its old and
-new paths. The hardware and RL source folders elsewhere in `exosuite` remain
+new paths. The hardware and RL source folders elsewhere in `exosuit` remain
 separate from these simulation projects.

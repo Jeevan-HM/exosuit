@@ -3,7 +3,7 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$PROJECT_DIR"
 VENV_PYTHON="$PROJECT_DIR/.opensim-venv/bin/python"
-TASK_CACHE="${TMPDIR:-/tmp}/exosuite-opensim-cache"
+TASK_CACHE="${TMPDIR:-/tmp}/exosuit-opensim-cache"
 if [[ ! -x "$VENV_PYTHON" ]]; then
   if command -v uv >/dev/null 2>&1; then
     uv venv .opensim-venv --python 3.12 --cache-dir "$TASK_CACHE"
