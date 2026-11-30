@@ -18,7 +18,7 @@ The first useful human model should have both legs, hip/knee/ankle motion, a mov
 
 ## Why the recommendation fits new-RL
 
-The inspected folder is `/Users/g1/Developer/exosuite/new-RL`. It contains several historical controller versions rather than one unambiguous entry point. The online scripts named `main_v9_noemgstate.py` and `main_v1_noemgstate_percent.py` both use five policy inputs and four action outputs, but they use different timing units and costs. The older six-state offline variant is not interchangeable with them.
+The inspected folder is `/Users/g1/Developer/exosuit/new-RL`. It contains several historical controller versions rather than one unambiguous entry point. The online scripts named `main_v9_noemgstate.py` and `main_v1_noemgstate_percent.py` both use five policy inputs and four action outputs, but they use different timing units and costs. The older six-state offline variant is not interchangeable with them.
 
 The four action outputs describe **stance onset, stance duration, swing onset and swing duration**. They are not four ordered switching boundaries. `pressure_commands_v3.py` produces one scalar pressure channel, with 25 PSI in the stance assistance window and 20 PSI in the swing window, and samples commands at 100 Hz. This differs materially from the earlier two-channel 10 PSI archive. The muscle terms in these online versions are VL, RF and BF. Those observations should therefore come from the simulated human and its contact events, not from the commanded action or a constant data stream.
 
