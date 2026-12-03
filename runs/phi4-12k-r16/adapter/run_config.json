@@ -1,0 +1,66 @@
+{
+  "purpose": "Therapist intent-to-proposal pilot; no live hardware execution.",
+  "base_model": "microsoft/Phi-4-mini-instruct",
+  "resolved_revision": "cfbefacb99257ffa30c83adab238a50856ac3083",
+  "arguments": {
+    "data": "intent_data_12k",
+    "output": "runs\\phi4-12k-r16",
+    "model": "microsoft/Phi-4-mini-instruct",
+    "revision": "main",
+    "device": "auto",
+    "dtype": "auto",
+    "epochs": 8.0,
+    "learning_rate": 0.0001,
+    "rank": 16,
+    "batch_size": 16,
+    "gradient_accumulation": 1,
+    "max_length": 2048,
+    "max_steps": -1,
+    "seed": 42,
+    "preflight_only": false,
+    "validate_only": false
+  },
+  "hardware": {
+    "device": "cuda",
+    "dtype": "bf16",
+    "torch": "2.14.1+cu130",
+    "forward_backward": "passed",
+    "sdpa_forward_backward": "passed",
+    "cuda_runtime": "13.0",
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+    "capability": [
+      12,
+      0
+    ],
+    "vram_gib": 95.6,
+    "bf16_forward_backward": "passed"
+  },
+  "datasets": {
+    "train": {
+      "examples": 12000,
+      "max_tokens": 1086
+    },
+    "validation": {
+      "examples": 900,
+      "max_tokens": 1076
+    },
+    "test": {
+      "examples": 900,
+      "max_tokens": 1075
+    }
+  },
+  "data_sha256": {
+    "train": "d8cdf726f9c2b27d260f4c719d42a099de446177b97fa2745eb7b1b48bec7b39",
+    "validation": "4cc27a625345f6893c667bdb6e5bab4d7dff6d7efb06ac7fdf6247eaf7fbd3b5",
+    "test": "511962e3fa314874a456e6f74a44a346f3873cdd7e40bc268c8808e70927ebe8"
+  },
+  "versions": {
+    "torch": "2.14.1+cu130",
+    "transformers": "4.57.3",
+    "peft": "0.18.0",
+    "accelerate": "1.12.0",
+    "tokenizers": "0.22.2",
+    "huggingface-hub": "0.36.2",
+    "safetensors": "0.8.0"
+  }
+}

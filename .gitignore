@@ -9,9 +9,14 @@ __pycache__/
 _backup_phi3/
 
 # Training outputs (large and machine-specific). evaluations/ stays tracked.
-runs/
+runs/*
 intent_data_smoke/
 
+runs/**/checkpoint-*/
+runs/**/optimizer.pt
+runs/**/scheduler.pt
+runs/**/rng_state*.pth
+!runs/phi4-12k-r16/
 runs/**/checkpoint-*/
 runs/**/optimizer.pt
 runs/**/scheduler.pt
