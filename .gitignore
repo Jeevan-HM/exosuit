@@ -11,3 +11,8 @@ _backup_phi3/
 # Training outputs (large and machine-specific). evaluations/ stays tracked.
 runs/
 intent_data_smoke/
+
+runs/**/checkpoint-*/
+runs/**/optimizer.pt
+runs/**/scheduler.pt
+runs/**/rng_state*.pth

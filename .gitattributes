@@ -1,2 +1,6 @@
 # Keep LF line endings on Windows so data files match the hashes in manifest.json
 * text=auto eol=lf
+*.gguf filter=lfs diff=lfs merge=lfs -text
+*.safetensors filter=lfs diff=lfs merge=lfs -text
+*.bin filter=lfs diff=lfs merge=lfs -text
+*.pt filter=lfs diff=lfs merge=lfs -text
