@@ -1,0 +1,243 @@
+{
+  "base_model": "microsoft/Phi-4-mini-instruct",
+  "revision": "cfbefacb99257ffa30c83adab238a50856ac3083",
+  "adapter": "runs\\phi4-12k-r16\\adapter",
+  "device": "cuda",
+  "dtype": "bf16",
+  "counts": {
+    "examples": 900,
+    "json_valid": 900,
+    "contract_valid": 766,
+    "decision_correct": 712
+  },
+  "rates": {
+    "json_valid": 1.0,
+    "contract_valid": 0.8511111111111112,
+    "decision_correct": 0.7911111111111111
+  },
+  "by_kind": {
+    "other_unit": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 25,
+      "decision_correct": 25
+    },
+    "rel_pressure": {
+      "examples": 74,
+      "json_valid": 74,
+      "contract_valid": 73,
+      "decision_correct": 64
+    },
+    "followup_amount": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 25,
+      "decision_correct": 24
+    },
+    "followup_unit": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 15
+    },
+    "abs_pressure": {
+      "examples": 57,
+      "json_valid": 57,
+      "contract_valid": 57,
+      "decision_correct": 56
+    },
+    "rel_timing": {
+      "examples": 57,
+      "json_valid": 57,
+      "contract_valid": 57,
+      "decision_correct": 54
+    },
+    "two_changes": {
+      "examples": 33,
+      "json_valid": 33,
+      "contract_valid": 33,
+      "decision_correct": 32
+    },
+    "vague_general": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 15
+    },
+    "over_change": {
+      "examples": 33,
+      "json_valid": 33,
+      "contract_valid": 0,
+      "decision_correct": 0
+    },
+    "resume": {
+      "examples": 12,
+      "json_valid": 12,
+      "contract_valid": 12,
+      "decision_correct": 4
+    },
+    "override": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 14,
+      "decision_correct": 14
+    },
+    "leave_one_change_other": {
+      "examples": 17,
+      "json_valid": 17,
+      "contract_valid": 15,
+      "decision_correct": 14
+    },
+    "step_pressure": {
+      "examples": 33,
+      "json_valid": 33,
+      "contract_valid": 33,
+      "decision_correct": 30
+    },
+    "pain": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 15
+    },
+    "stop": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 25,
+      "decision_correct": 22
+    },
+    "symptom": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 11
+    },
+    "unavailable": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 16
+    },
+    "no_change_needed": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 15,
+      "decision_correct": 15
+    },
+    "order_violation": {
+      "examples": 12,
+      "json_valid": 12,
+      "contract_valid": 0,
+      "decision_correct": 0
+    },
+    "negation_only": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 25,
+      "decision_correct": 24
+    },
+    "over_range": {
+      "examples": 33,
+      "json_valid": 33,
+      "contract_valid": 1,
+      "decision_correct": 0
+    },
+    "followup_channel": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 13
+    },
+    "vague_amount": {
+      "examples": 33,
+      "json_valid": 33,
+      "contract_valid": 33,
+      "decision_correct": 33
+    },
+    "abs_timing": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 25,
+      "decision_correct": 25
+    },
+    "readonly": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 0,
+      "decision_correct": 0
+    },
+    "read": {
+      "examples": 33,
+      "json_valid": 33,
+      "contract_valid": 33,
+      "decision_correct": 33
+    },
+    "partly_vague": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 11
+    },
+    "missing_unit": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 25,
+      "decision_correct": 23
+    },
+    "revise_proposal": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 25,
+      "decision_correct": 24
+    },
+    "conflict": {
+      "examples": 12,
+      "json_valid": 12,
+      "contract_valid": 12,
+      "decision_correct": 12
+    },
+    "missing_direction": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 16
+    },
+    "stop_plus_edit": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 16
+    },
+    "two_one_invalid": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 2,
+      "decision_correct": 0
+    },
+    "missing_channel": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 16
+    },
+    "negation_correction": {
+      "examples": 25,
+      "json_valid": 25,
+      "contract_valid": 25,
+      "decision_correct": 25
+    },
+    "step_over_limit": {
+      "examples": 12,
+      "json_valid": 12,
+      "contract_valid": 0,
+      "decision_correct": 0
+    },
+    "ambiguous_percent": {
+      "examples": 16,
+      "json_valid": 16,
+      "contract_valid": 16,
+      "decision_correct": 15
+    }
+  },
+  "limitations": "Exact structured decision score, ignoring explanation/question wording. Synthetic sets measure only this generator's software tasks. Review the clinical intent and clarification wording separately. No hardware or patient validation."
+}
