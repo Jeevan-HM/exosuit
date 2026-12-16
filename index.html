@@ -115,7 +115,8 @@ button:disabled{opacity:.4;cursor:default}
     <div class="chk"><input type="checkbox" id="nt" checked><label for="nt">Cut edge notches at stations</label></div>
     <div class="chk"><input type="checkbox" id="stg" checked><label for="stg">Alignment holes (read from both faces)</label></div>
     <div class="f"><label for="ds">Alignment hole ⌀</label><input type="number" id="ds"><span class="u" data-u></span></div>
-    <div class="f"><label for="hc">Hole clearance from score lines</label><input type="number" id="hc"><span class="u" data-u></span></div>
+    <div class="f"><label for="ag">Alignment hole gap from stitch line</label><input type="number" id="ag"><span class="u" data-u></span></div>
+    <div class="f"><label for="hc">Score line gap around port holes</label><input type="number" id="hc"><span class="u" data-u></span></div>
     <div class="f"><label for="ga">Gather divisions</label><input type="number" id="ga" min="1" step="1"></div>
     <div class="f"><label for="sp">Extra holes along seam (0 = off)</label><input type="number" id="sp"><span class="u" data-u></span></div>
     <div class="chk"><input type="checkbox" id="sh" checked><label for="sh">Share cut lines between touching parts</label></div>
@@ -178,11 +179,11 @@ button:disabled{opacity:.4;cursor:default}
 </div>
 
 <script>
-const IDS=['Lc','Ls','Lg','Wt','Wb','fl','ea','ec','sm','ss','ds','hc','sp','ga','ci','co','bs','bb','dcn','dmn','dct','dmt','ho','nd','bw','bh','sl'];
+const IDS=['Lc','Ls','Lg','Wt','Wb','fl','ea','ec','sm','ss','ds','ag','hc','sp','ga','ci','co','bs','bb','dcn','dmn','dct','dmt','ho','nd','bw','bh','sl'];
 /* every stored value is in mm; the interface converts */
-const DEF={Lc:150,Ls:140,Lg:60,Wt:80,Wb:40,fl:10,ea:20,ec:10,sm:5,ss:10,ds:1.5,hc:1.5,sp:0,ga:4,ci:40,co:15,
+const DEF={Lc:150,Ls:140,Lg:60,Wt:80,Wb:40,fl:10,ea:20,ec:10,sm:5,ss:10,ds:1.5,ag:1.5,hc:1.5,sp:0,ga:4,ci:40,co:15,
  bs:4.44,bb:5.91,dcn:4.7,dmn:6.2,dct:3.8,dmt:5.0,ho:20,nd:4,bw:1016,bh:711,sl:500};
-const STEP={Lc:5,Ls:5,Lg:5,Wt:5,Wb:5,fl:1,ea:5,ec:5,sm:1,ss:1,ds:0.1,hc:0.5,sp:5,ga:1,ci:5,co:1,
+const STEP={Lc:5,Ls:5,Lg:5,Wt:5,Wb:5,fl:1,ea:5,ec:5,sm:1,ss:1,ds:0.1,ag:0.5,hc:0.5,sp:5,ga:1,ci:5,co:1,
  bs:0.1,bb:0.1,dcn:0.1,dmn:0.1,dct:0.1,dmt:0.1,ho:1,nd:1,bw:1,bh:1,sl:1};
 const C={ny:'#FF0000',tp:'#0000FF',ho:'#00FF00',nt:'#FF00FF',mk:'#00FFFF',sg:'#FF6600'};
 /* One print per operation, in run order: anything that frees the part comes
@@ -253,7 +254,7 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
      sits out in the allowance by its own radius plus the clearance, so it never
      touches the engraved stitch line, the finished rectangle keeps its full size
      and no needle has to pass through a melted rim. */
-  const hc=Math.max(0,p.hc||0);
+  const hc=Math.max(0,p.hc||0), ag=Math.max(0,p.ag||0);
   /* Score lines are kept as straight segments and broken wherever they pass
      within the clearance of a hole, so no hole is cut through an engraved line
      (the column TPU port, for one, sits on the fold on purpose). */
@@ -264,8 +265,8 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
     segs.forEach(([x1,y1,x2,y2])=>{
       const hz=Math.abs(y1-y2)<1e-9, c=hz?y1:x1;
       let iv=[[Math.min(hz?x1:y1,hz?x2:y2),Math.max(hz?x1:y1,hz?x2:y2)]];
-      holes.forEach(([hx,hy,d])=>{
-        const R=d/2+hc, off=Math.abs((hz?hy:hx)-c);
+      holes.forEach(([hx,hy,d,cl])=>{
+        const R=d/2+(cl===undefined?hc:cl), off=Math.abs((hz?hy:hx)-c);
         if(off>=R-1e-9) return;
         const w=Math.sqrt(R*R-off*off), at=hz?hx:hy, lo=at-w, hi=at+w;
         iv=iv.flatMap(([s,e])=>(hi<=s||lo>=e)?[[s,e]]:
@@ -284,7 +285,7 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
     return o;
   };
   const marks=(x0,y0,w,h,xs)=>{
-    const k=p.ds/2+hc, o=[[x0-k,y0-k],[x0+w+k,y0-k],[x0-k,y0+h+k],[x0+w+k,y0+h+k]];
+    const k=p.ds/2+ag, o=[[x0-k,y0-k],[x0+w+k,y0-k],[x0-k,y0+h+k],[x0+w+k,y0+h+k]];
     (xs||[]).forEach(x=>{ o.push([x,y0-k]); o.push([x,y0+h+k]); });
     /* a dotted track the whole way round, still in the allowance, for a seam
        sewn with the engraved face hidden */
@@ -310,7 +311,7 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
     ho.push([m+Ltop/2,oy+p.Wt/2-p.co,p.dmn]);
     ho.push([m+Ltop/2,oy+p.Wt/2+p.co,p.dmn]);
     const sg=sgOn?marks(m,oy,Ltop,p.Wt,band(m+p.Lc,p.Ls)):[];
-    T.topNy={name:'Top nylon',mat:NYL,W,H,cuts,mk:clip(mk,ho.concat(sg)),ho,nt,col:C.ny,fin:[Ltop,p.Wt],sg};
+    T.topNy={name:'Top nylon',mat:NYL,W,H,cuts,mk:clip(mk,ho.concat(sg.map(h=>[...h,ag]))),ho,nt,col:C.ny,fin:[Ltop,p.Wt],sg};
   })();
 
   (function(){
@@ -321,7 +322,7 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
       if(notches){nt.push(notch(x,0,nd,'top'));nt.push(notch(x,H,nd,'bot'));}
     });
     const sg=sgOn?marks(m,oy,Lbot,p.Wb,band(m+p.Lc,p.Lg)):[];
-    T.botNy={name:'Bottom nylon',mat:NYL,W,H,cuts,mk:clip(mk,sg),ho:[],nt,col:C.ny,fin:[Lbot,p.Wb],sg};
+    T.botNy={name:'Bottom nylon',mat:NYL,W,H,cuts,mk:clip(mk,sg.map(h=>[...h,ag])),ho:[],nt,col:C.ny,fin:[Lbot,p.Wb],sg};
   })();
 
   (function(){
@@ -329,7 +330,7 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
     if(mkN) mk.push(...box(m,m,p.Lc,p.Wt));
     ho.push([m+p.Lc-p.ci,m+p.Wt/2,p.dcn]);
     const sg=sgOn?marks(m,m,p.Lc,p.Wt):[];
-    T.colNyT={name:'Column nylon top',mat:NYL,W,H,cuts,mk:clip(mk,ho.concat(sg)),ho,nt:[],
+    T.colNyT={name:'Column nylon top',mat:NYL,W,H,cuts,mk:clip(mk,ho.concat(sg.map(h=>[...h,ag]))),ho,nt:[],
       sg,col:C.ny,fin:[p.Lc,p.Wt]};
   })();
 
@@ -337,7 +338,7 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
     const W=p.Lc+2*m,H=p.Wb+2*m,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[];
     if(mkN) mk.push(...box(m,m,p.Lc,p.Wb));
     const sg=sgOn?marks(m,m,p.Lc,p.Wb):[];
-    T.colNyB={name:'Column nylon bottom',mat:NYL,W,H,cuts,mk:clip(mk,sg),ho:[],nt:[],
+    T.colNyB={name:'Column nylon bottom',mat:NYL,W,H,cuts,mk:clip(mk,sg.map(h=>[...h,ag])),ho:[],nt:[],
       sg,col:C.ny,fin:[p.Lc,p.Wb]};
   })();
 
@@ -468,8 +469,8 @@ function build(){
       const per=Math.max(0,Math.floor((p.Lc*2+p.Ls)/p.sp));
       msgs.push(['ok',`Stitch track at ${fmt2(p.sp)} pitch: about ${per} holes along each long seam of the top nylon, all in the allowance.`]);
     }
-    if(p.sgOn && p.ds+p.hc>=p.sm) msgs.push(['er',
-      `Alignment hole ⌀ ${fmt2(p.ds)} plus ${fmt2(p.hc)} clearance does not fit in a ${fmt2(p.sm)} allowance. Shrink the hole or the clearance, or widen the cut margin.`]);
+    if(p.sgOn && p.ds+p.ag>=p.sm) msgs.push(['er',
+      `Alignment hole ⌀ ${fmt2(p.ds)} plus a ${fmt2(p.ag)} gap does not fit in a ${fmt2(p.sm)} allowance. Shrink the hole or the gap, or widen the cut margin.`]);
   }
   const tpuLen=Ltop+2*p.ea;
   if(qty.chTp>0){
