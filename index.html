@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actuator cut file generator</title>
+<style>
+:root{--bg:#faf9f7;--panel:#fff;--ink:#1f1d1b;--ink2:#5d5853;--ink3:#8b857e;
+ --line:#e2ddd6;--line2:#cdc6bd;--good:#0F6E56;--goodl:#E1F5EE;--bad:#A32D2D;--badl:#FCEBEB;
+ --warn:#854F0B;--warnl:#FAEEDA}
+@media (prefers-color-scheme:dark){:root{--bg:#171615;--panel:#201f1d;--ink:#edeae6;--ink2:#a9a39c;
+ --ink3:#7d7770;--line:#332f2c;--line2:#453f3a;--good:#5DCAA5;--goodl:#0c2b23;--bad:#F09595;
+ --badl:#2e1414;--warn:#FAC775;--warnl:#3a2a0e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.6}
+.wrap{max-width:1140px;margin:0 auto;padding:36px 24px 80px}
+h1{font-size:24px;font-weight:500;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:17px;font-weight:500;margin:0}
+h3{font-size:13px;font-weight:500;margin:18px 0 8px;color:var(--ink3);letter-spacing:.06em;text-transform:uppercase}
+h3:first-child{margin-top:0}
+.sub{color:var(--ink2);font-size:15px;margin:0 0 24px;max-width:72ch}
+.grid{display:grid;grid-template-columns:310px 1fr;gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin:0 0 16px}
+.shead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.dim{font-size:13px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.f{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.f label{font-size:14px;color:var(--ink2);flex:1}
+.f input[type=number]{width:86px;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line2);
+ border-radius:6px;background:transparent;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.f .u{font-size:12px;color:var(--ink3);width:18px}
+.chk{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;color:var(--ink2)}
+.qd{display:block;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums;margin-top:1px}
+.chk input{accent-color:var(--ink);width:16px;height:16px}
+.f select{font:inherit;font-size:13px;padding:5px 6px;border:1px solid var(--line2);
+ border-radius:6px;background:transparent;color:var(--ink);max-width:165px}
+.units{display:flex;gap:6px}
+.units button{padding:5px 14px;font-size:13px}
+.units button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+svg.view{display:block;width:100%;height:auto;background:transparent;border:1px solid var(--line);border-radius:8px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-top:10px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:4px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--ink3);font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+button{font:inherit;font-size:14px;padding:9px 16px;border-radius:8px;cursor:pointer;
+ border:1px solid var(--line2);background:transparent;color:var(--ink)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:hover{opacity:.85}
+button:disabled{opacity:.4;cursor:default}
+.msgs{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.msg{font-size:13px;padding:9px 12px;border-radius:8px;border:1px solid}
+.msg.ok{background:var(--goodl);border-color:var(--good);color:var(--good)}
+.msg.wn{background:var(--warnl);border-color:var(--warn);color:var(--warn)}
+.msg.er{background:var(--badl);border-color:var(--bad);color:var(--bad)}
+.note{font-size:13px;color:var(--ink3);margin-top:14px;max-width:74ch}
+.bar{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Actuator cut file generator</h1>
+<p class="sub">Set the dimensions, check the layout, download one SVG per material. Colours map to cut settings in the Epilog driver; strokes are hairline so they vector-cut rather than raster.</p>
+
+<div class="grid">
+  <section style="margin:0">
+    <h3>Units</h3>
+    <div class="units">
+      <button id="uCm" aria-pressed="true">cm</button>
+      <button id="uMm" aria-pressed="false">mm</button>
+    </div>
+
+    <h3>Parts to cut</h3>
+    <div id="qtyBox"></div>
+    <div class="bar" style="margin:10px 0 0">
+      <button id="pRst">Reset to one actuator</button>
+    </div>
+
+    <h3>Lengths</h3>
+    <div class="f"><label for="Lc">Column length</label><input type="number" id="Lc"><span class="u" data-u></span></div>
+    <div class="f"><label for="Ls">Centre, relaxed fabric</label><input type="number" id="Ls"><span class="u" data-u></span></div>
+    <div class="f"><label for="Lg">Centre, gathered</label><input type="number" id="Lg"><span class="u" data-u></span></div>
+
+    <h3>Widths</h3>
+    <div class="f"><label for="Wt">Top nylon (arc)</label><input type="number" id="Wt"><span class="u" data-u></span></div>
+    <div class="f"><label for="Wb">Bottom nylon (flat)</label><input type="number" id="Wb"><span class="u" data-u></span></div>
+
+    <h3>Allowances — nylon</h3>
+    <div class="f"><label for="sm">Cut margin outside stitch line</label><input type="number" id="sm"><span class="u" data-u></span></div>
+    <div class="f"><label for="ss">Side-by-side seam, per edge</label><input type="number" id="ss"><span class="u" data-u></span></div>
+    <div class="chk"><input type="checkbox" id="ssb" checked><label for="ssb">Seam on both long edges (parts stay unhanded)</label></div>
+
+    <h3>Allowances — TPU</h3>
+    <div class="f"><label for="fl">Side flange, outside seal</label><input type="number" id="fl"><span class="u" data-u></span></div>
+    <div class="f"><label for="ea">Chamber end, outside seal</label><input type="number" id="ea"><span class="u" data-u></span></div>
+    <div class="f"><label for="ec">Column end, outside seal</label><input type="number" id="ec"><span class="u" data-u></span></div>
+
+    <h3>Ports</h3>
+    <div class="f"><label for="ci">Column hole, from inboard end</label><input type="number" id="ci"><span class="u" data-u></span></div>
+    <div class="f"><label for="co">Chamber pair, ± from centre</label><input type="number" id="co"><span class="u" data-u></span></div>
+    <div class="f"><label for="bs">Small barb shank ⌀</label><input type="number" id="bs"><span class="u" data-u></span></div>
+    <div class="f"><label for="bb">Large barb shank ⌀</label><input type="number" id="bb"><span class="u" data-u></span></div>
+    <div class="f"><label for="dcn">Column hole, nylon ⌀</label><input type="number" id="dcn"><span class="u" data-u></span></div>
+    <div class="f"><label for="dmn">Chamber hole, nylon ⌀</label><input type="number" id="dmn"><span class="u" data-u></span></div>
+    <div class="f"><label for="dct">Column hole, TPU ⌀</label><input type="number" id="dct"><span class="u" data-u></span></div>
+    <div class="f"><label for="dmt">Chamber hole, TPU ⌀</label><input type="number" id="dmt"><span class="u" data-u></span></div>
+    <div class="f"><label for="ho">TPU hole, from fold</label><input type="number" id="ho"><span class="u" data-u></span></div>
+
+    <h3>Marking</h3>
+    <div class="chk"><input type="checkbox" id="mkN" checked><label for="mkN">Engrave nylon guide lines</label></div>
+    <div class="chk"><input type="checkbox" id="mkT" checked><label for="mkT">Engrave TPU guide lines</label></div>
+    <div class="chk"><input type="checkbox" id="nt" checked><label for="nt">Cut edge notches at stations</label></div>
+    <div class="chk"><input type="checkbox" id="stg" checked><label for="stg">Alignment holes (read from both faces)</label></div>
+    <div class="f"><label for="ds">Alignment hole ⌀</label><input type="number" id="ds"><span class="u" data-u></span></div>
+    <div class="f"><label for="ga">Gather divisions</label><input type="number" id="ga" min="1" step="1"></div>
+    <div class="f"><label for="sp">Extra holes along seam (0 = off)</label><input type="number" id="sp"><span class="u" data-u></span></div>
+    <div class="chk"><input type="checkbox" id="sh" checked><label for="sh">Share cut lines between touching parts</label></div>
+    <div class="chk"><input type="checkbox" id="rotTp" checked><label for="rotTp">Turn TPU parts 90° if it packs tighter</label></div>
+    <div class="chk"><input type="checkbox" id="rotNy"><label for="rotNy">Turn nylon parts 90° (changes grain direction)</label></div>
+    <div class="chk"><input type="checkbox" id="fb" checked><label for="fb">Page = full bed (match driver piece size)</label></div>
+    <div class="f"><label for="nd">Notch depth</label><input type="number" id="nd"><span class="u" data-u></span></div>
+
+    <h3>Print splitting</h3>
+    <div class="f"><label for="grp">Files per sheet</label>
+      <select id="grp">
+        <option value="mc">Marks + cuts (2)</option>
+        <option value="mio">Marks, interior, outline (3)</option>
+        <option value="op">One per operation (5)</option>
+      </select>
+    </div>
+
+    <h3>Machine</h3>
+    <div class="f"><label for="bw">Bed width</label><input type="number" id="bw"><span class="u" data-u></span></div>
+    <div class="f"><label for="bh">Bed height</label><input type="number" id="bh"><span class="u" data-u></span></div>
+    <div class="f"><label for="sl">Sealer bar length</label><input type="number" id="sl"><span class="u" data-u></span></div>
+  </section>
+
+  <div>
+    <section>
+      <div class="shead"><h2>Sheet 1 — nylon 600D</h2><span class="dim" id="dimNy"></span></div>
+      <svg class="view" id="viewNy" viewBox="0 0 812 200"></svg>
+    </section>
+
+    <section>
+      <div class="shead"><h2>Sheet 2 — TPU film</h2><span class="dim" id="dimTp"></span></div>
+      <svg class="view" id="viewTp" viewBox="0 0 812 240"></svg>
+      <div class="legend">
+        <span><span class="sw" style="background:#FF0000"></span>Nylon cut</span>
+        <span><span class="sw" style="background:#0000FF"></span>TPU cut</span>
+        <span><span class="sw" style="background:#00FF00"></span>Holes</span>
+        <span><span class="sw" style="background:#FF00FF"></span>Notches</span>
+        <span><span class="sw" style="background:#00FFFF"></span>Score lines</span>
+        <span><span class="sw" style="background:#FF6600"></span>Alignment holes</span>
+      </div>
+    </section>
+
+    <section>
+      <div class="bar">
+        <button class="pri" id="dl">Download all prints</button>
+        <button id="dlNy">Nylon prints</button>
+        <button id="dlTp">TPU prints</button>
+        <button id="cp">Copy settings</button>
+      </div>
+      <div class="msgs" id="msgs"></div>
+      <h3 style="margin-top:22px">Prints — one file per operation, run in this order</h3>
+      <table id="prnt"></table>
+      <p class="note" style="margin-top:8px">Each file carries one colour and needs one speed/power setting, with no colour mapping. Every file is the same page size with the same origin: load the stock, run the files in order without moving it. In the two-file split the outlines sit last inside the cut file, so a driver that follows document order still does the interior features first — if yours reorders vectors and parts shift, switch to the three-file split, which puts the outline in a job of its own. Settings are starting points, not measured.</p>
+      <h3 style="margin-top:22px">Parts</h3>
+      <table id="tbl"></table>
+      <p class="note">Nylon holes are a clearance fit — the fabric carries load, not seal. TPU holes are deliberately undersize so the film stretches tight around the shank, which is where the seal comes from. Measure what the laser actually cuts: kerf and the melt rim make the finished hole larger than the drawn circle, so draw-to-actual needs calibrating once on a coupon. The chamber-port holes in the TPU are placed at the same spacing as in the nylon, on one face; the nylon curves into a D and the TPU stays flat, so dry-fit one before cutting a batch. Column TPU holes sit on the fold line, matching the crease clamp.</p>
+    </section>
+  </div>
+</div>
+</div>
+
+<script>
+const IDS=['Lc','Ls','Lg','Wt','Wb','fl','ea','ec','sm','ss','ds','sp','ga','ci','co','bs','bb','dcn','dmn','dct','dmt','ho','nd','bw','bh','sl'];
+/* every stored value is in mm; the interface converts */
+const DEF={Lc:150,Ls:140,Lg:60,Wt:80,Wb:40,fl:10,ea:20,ec:10,sm:5,ss:10,ds:1.5,sp:0,ga:4,ci:40,co:15,
+ bs:4.44,bb:5.91,dcn:4.7,dmn:6.2,dct:3.8,dmt:5.0,ho:20,nd:4,bw:1016,bh:711,sl:500};
+const STEP={Lc:5,Ls:5,Lg:5,Wt:5,Wb:5,fl:1,ea:5,ec:5,sm:1,ss:1,ds:0.1,sp:5,ga:1,ci:5,co:1,
+ bs:0.1,bb:0.1,dcn:0.1,dmn:0.1,dct:0.1,dmt:0.1,ho:1,nd:1,bw:1,bh:1,sl:1};
+const C={ny:'#FF0000',tp:'#0000FF',ho:'#00FF00',nt:'#FF00FF',mk:'#00FFFF',sg:'#FF6600'};
+/* One print per operation, in run order: anything that frees the part comes
+   last, or the blank shifts before the interior features are done. */
+const OPS=[
+  {lay:'mk', name:'marks',   what:'Score lines'},
+  {lay:'ho', name:'ports',   what:'Port holes'},
+  {lay:'sg', name:'align',   what:'Alignment holes'},
+  {lay:'nt', name:'notches', what:'Edge notches'},
+  {lay:'cut',name:'outline', what:'Part outlines'}
+];
+/* How the operations are bundled into print jobs. Everything that cuts shares
+   one setting, so it can share one file; the outline goes last in document
+   order either way. */
+const GROUPS={
+  mc:[{name:'marks',what:'Score lines',lays:['mk']},
+      {name:'cuts', what:'Holes, notches and outlines',lays:['ho','sg','nt','cut'],merge:1}],
+  mio:[{name:'marks',   what:'Score lines',lays:['mk']},
+       {name:'interior',what:'Holes and notches',lays:['ho','sg','nt'],merge:1},
+       {name:'outline', what:'Part outlines',lays:['cut']}],
+  op: OPS.map(o=>({name:o.name,what:o.what,lays:[o.lay]}))
+};
+/* starting points, speed / power / frequency; see the build doc */
+const SETTING={ny:{score:'100 / 20 / 50', cut:'90 / 80 / 25'},
+               tp:{score:'100 / 12 / 50', cut:'100 / 25 / 50'}};
+const GAP=12, PAD=8, NYL='Nylon 600D', TPU='TPU film';
+const PARTS=[
+  {k:'topNy', n:'Top nylon'},
+  {k:'botNy', n:'Bottom nylon'},
+  {k:'colNyT',n:'Column nylon top'},
+  {k:'colNyB',n:'Column nylon bottom'},
+  {k:'chTp',  n:'Chamber TPU'},
+  {k:'colTp', n:'Column TPU'}
+];
+/* one actuator = one of everything */
+const ONE={topNy:1,botNy:1,colNyT:2,colNyB:2,chTp:1,colTp:2};
+const qid=k=>'q_'+k;
+const g=id=>document.getElementById(id);
+
+let UNIT='cm';
+const F=()=>UNIT==='cm'?10:1;
+const toDisp=mm=>{const v=mm/F(); return parseFloat(v.toFixed(UNIT==='cm'?3:2));};
+const num=id=>(parseFloat(g(id).value)||0)*(COUNT[id]?1:F());
+function fmt(mm,d){ const v=mm/F(); const dec=d!==undefined?d:(UNIT==='cm'?1:0);
+  return `${parseFloat(v.toFixed(dec))} ${UNIT}`; }
+function fmt2(mm){ return fmt(mm, UNIT==='cm'?2:1); }
+
+const COUNT={ga:1};
+function applyUnit(){
+  g('uCm').setAttribute('aria-pressed', UNIT==='cm');
+  g('uMm').setAttribute('aria-pressed', UNIT==='mm');
+  document.querySelectorAll('[data-u]').forEach(e=>e.textContent=UNIT);
+  IDS.forEach(k=>{ g(k).step = COUNT[k]?STEP[k]:parseFloat((STEP[k]/F()).toFixed(4)); });
+}
+function setFromMm(vals){ IDS.forEach(k=>{ g(k).value = COUNT[k]?vals[k]:toDisp(vals[k]); }); }
+
+function notch(x,y,d,dir){
+  if(dir==='top') return `M${x-d} ${y} L${x} ${y+d} L${x+d} ${y}`;
+  if(dir==='bot') return `M${x-d} ${y} L${x} ${y-d} L${x+d} ${y}`;
+  if(dir==='left')return `M${x} ${y-d} L${x+d} ${y} L${x} ${y+d}`;
+  return `M${x} ${y-d} L${x-d} ${y} L${x} ${y+d}`;
+}
+
+function buildPieces(p,mkN,mkT,notches,nd,qty){
+  const Ltop=p.Lc*2+p.Ls, Lbot=p.Lc*2+p.Lg, m=p.sm, T={};
+  const ss=p.ss||0, sides=p.ssBoth?2:1, oy=m+ss, sgOn=p.sgOn;
+  /* A hole reads from either face, so it guides a seam you sew blind. Each one
+     is pushed out by its own radius: it is tangent to the stitch line from the
+     allowance side, so the finished rectangle keeps its full size and no needle
+     has to pass through a melted rim. */
+  /* The top's relaxed centre is eased into the bottom's gathered centre, so the
+     two bands get the same number of divisions at different spacings: pin hole
+     to hole and the fullness is shared out evenly instead of by eye. */
+  const band=(start,len)=>{
+    const n=Math.max(1,Math.round(p.ga||1)), o=[];
+    for(let i=0;i<=n;i++) o.push(start+len*i/n);
+    return o;
+  };
+  const marks=(x0,y0,w,h,xs)=>{
+    const k=p.ds/2, o=[[x0-k,y0-k],[x0+w+k,y0-k],[x0-k,y0+h+k],[x0+w+k,y0+h+k]];
+    (xs||[]).forEach(x=>{ o.push([x,y0-k]); o.push([x,y0+h+k]); });
+    /* a dotted track the whole way round, still in the allowance, for a seam
+       sewn with the engraved face hidden */
+    if(p.sp>0){
+      for(let d=p.sp; d<w-0.01; d+=p.sp){ o.push([x0+d,y0-k]); o.push([x0+d,y0+h+k]); }
+      for(let d=p.sp; d<h-0.01; d+=p.sp){ o.push([x0-k,y0+d]); o.push([x0+w+k,y0+d]); }
+    }
+    const seen=new Set();
+    return o.filter(([x,y])=>{ const id=x.toFixed(2)+','+y.toFixed(2);
+      if(seen.has(id)) return false; seen.add(id); return true; })
+      .map(([x,y])=>[x,y,p.ds]);
+  };
+
+  (function(){
+    const W=Ltop+2*m,H=p.Wt+2*m+sides*ss,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],ho=[],nt=[];
+    if(mkN) mk.push(`M${m} ${oy} H${m+Ltop} V${oy+p.Wt} H${m} Z`);
+    [m+p.Lc,m+p.Lc+p.Ls].forEach(x=>{
+      if(mkN) mk.push(`M${x} ${oy} V${oy+p.Wt}`);
+      if(notches){nt.push(notch(x,0,nd,'top'));nt.push(notch(x,H,nd,'bot'));}
+    });
+    ho.push([m+p.Lc-p.ci,oy+p.Wt/2,p.dcn]);
+    ho.push([m+Ltop-p.Lc+p.ci,oy+p.Wt/2,p.dcn]);
+    ho.push([m+Ltop/2,oy+p.Wt/2-p.co,p.dmn]);
+    ho.push([m+Ltop/2,oy+p.Wt/2+p.co,p.dmn]);
+    T.topNy={name:'Top nylon',mat:NYL,W,H,cuts,mk,ho,nt,col:C.ny,fin:[Ltop,p.Wt],
+      sg:sgOn?marks(m,oy,Ltop,p.Wt,band(m+p.Lc,p.Ls)):[]};
+  })();
+
+  (function(){
+    const W=Lbot+2*m,H=p.Wb+2*m+sides*ss,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],nt=[];
+    if(mkN) mk.push(`M${m} ${oy} H${m+Lbot} V${oy+p.Wb} H${m} Z`);
+    [m+p.Lc,m+p.Lc+p.Lg].forEach(x=>{
+      if(mkN) mk.push(`M${x} ${oy} V${oy+p.Wb}`);
+      if(notches){nt.push(notch(x,0,nd,'top'));nt.push(notch(x,H,nd,'bot'));}
+    });
+    T.botNy={name:'Bottom nylon',mat:NYL,W,H,cuts,mk,ho:[],nt,col:C.ny,fin:[Lbot,p.Wb],
+      sg:sgOn?marks(m,oy,Lbot,p.Wb,band(m+p.Lc,p.Lg)):[]};
+  })();
+
+  (function(){
+    const W=p.Lc+2*m,H=p.Wt+2*m,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],ho=[];
+    if(mkN) mk.push(`M${m} ${m} H${m+p.Lc} V${m+p.Wt} H${m} Z`);
+    ho.push([m+p.Lc-p.ci,m+p.Wt/2,p.dcn]);
+    T.colNyT={name:'Column nylon top',mat:NYL,W,H,cuts,mk,ho,nt:[],
+      sg:sgOn?marks(m,m,p.Lc,p.Wt):[],col:C.ny,fin:[p.Lc,p.Wt]};
+  })();
+
+  (function(){
+    const W=p.Lc+2*m,H=p.Wb+2*m,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[];
+    if(mkN) mk.push(`M${m} ${m} H${m+p.Lc} V${m+p.Wb} H${m} Z`);
+    T.colNyB={name:'Column nylon bottom',mat:NYL,W,H,cuts,mk,ho:[],nt:[],
+      sg:sgOn?marks(m,m,p.Lc,p.Wb):[],col:C.ny,fin:[p.Lc,p.Wb]};
+  })();
+
+  (function(){
+    const W=Ltop+2*p.ea,H=p.Wt+2*p.fl,fold=H/2,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],ho=[],nt=[];
+    if(mkT){
+      mk.push(`M0 ${fold} H${W}`);
+      mk.push(`M0 ${p.fl} H${W}`); mk.push(`M0 ${H-p.fl} H${W}`);
+      mk.push(`M${p.ea} 0 V${H}`); mk.push(`M${W-p.ea} 0 V${H}`);
+    }
+    if(notches)[p.ea,W-p.ea].forEach(x=>{nt.push(notch(x,0,nd,'top'));nt.push(notch(x,H,nd,'bot'));});
+    const y=fold-p.ho;
+    ho.push([p.ea+p.Lc-p.ci,y,p.dct]);
+    ho.push([p.ea+Ltop-p.Lc+p.ci,y,p.dct]);
+    ho.push([p.ea+Ltop/2,y-p.co,p.dmt]);
+    ho.push([p.ea+Ltop/2,y+p.co,p.dmt]);
+    T.chTp={name:'Chamber TPU',mat:TPU,W,H,cuts,mk,ho,nt,sg:[],col:C.tp,fin:[W,H],fold:H/2};
+  })();
+
+  (function(){
+    const W=p.Lc+2*p.ec,H=p.Wt+2*p.fl,fold=H/2,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],ho=[];
+    if(mkT){
+      mk.push(`M0 ${fold} H${W}`);
+      mk.push(`M0 ${p.fl} H${W}`); mk.push(`M0 ${H-p.fl} H${W}`);
+      mk.push(`M${p.ec} 0 V${H}`); mk.push(`M${W-p.ec} 0 V${H}`);
+    }
+    ho.push([p.ec+p.Lc-p.ci,fold,p.dct]);
+    T.colTp={name:'Column TPU',mat:TPU,W,H,cuts,mk,ho,nt:[],sg:[],col:C.tp,fin:[W,H],fold:H/2};
+  })();
+
+  const out=[];
+  PARTS.forEach(({k})=>{
+    const n=Math.max(0,Math.round(qty[k]||0)), t=T[k];
+    if(!t||!n) return;
+    for(let i=0;i<n;i++) out.push(Object.assign({},t,{base:t.name,key:k,qty:n,
+      name:n>1?`${t.name} ${i+1}/${n}`:t.name}));
+  });
+  return {pieces:out,Ltop,Lbot,T};
+}
+
+/* For each distinct part size, lay a trial block of all its copies both ways
+   round and keep the orientation that eats less length off the roll. */
+function orient(pieces,avail,allowRot){
+  const groups=new Map();
+  pieces.forEach(pc=>{ const k=pc.W.toFixed(3)+'x'+pc.H.toFixed(3);
+    if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(pc); });
+  let turned=0;
+  groups.forEach(list=>{
+    const a=list[0], n=list.length;
+    let rot=false;
+    if(allowRot && Math.abs(a.W-a.H)>0.01){
+      const perFlat=Math.floor(avail/a.W), perTurned=Math.floor(avail/a.H);
+      const hFlat   = perFlat   ? Math.ceil(n/perFlat)*a.H   : Infinity;
+      const hTurned = perTurned ? Math.ceil(n/perTurned)*a.W : Infinity;
+      rot = hTurned < hFlat;
+    }
+    if(rot) turned++;
+    list.forEach(q=>{ q.rot=rot; q.ew=rot?q.H:q.W; q.eh=rot?q.W:q.H; });
+  });
+  return turned;
+}
+
+/* Parts of equal height share a shelf, so no shelf is padded out to a taller
+   neighbour. Within a shelf, parts butt and the boundary is cut once. */
+function nest(pieces,bedW,share,allowRot){
+  const avail=bedW-2*PAD;
+  const turned=orient(pieces,avail,allowRot);
+  /* tallest first: equal heights end up adjacent, so shelves stay level and
+     neighbours of the same height can share their boundary cut */
+  const list=pieces.slice().sort((a,b)=>b.eh-a.eh||b.ew-a.ew||(a.name<b.name?-1:1));
+  const shelves=[]; let sh=null, over=false;
+  const advance=(shelf,pc)=>{
+    if(!shelf.items.length) return 0;
+    const prev=shelf.items[shelf.items.length-1];
+    return (share && Math.abs(prev.eh-pc.eh)<0.01) ? 0 : GAP;
+  };
+  list.forEach(pc=>{
+    if(pc.ew>avail) over=true;
+    if(sh && sh.w+advance(sh,pc)+pc.ew>avail) sh=null;
+    if(!sh){ sh={y:PAD,H:0,w:0,items:[]}; shelves.push(sh); }
+    const adv=advance(sh,pc);
+    pc.x=PAD+sh.w+adv; sh.w+=adv+pc.ew; sh.H=Math.max(sh.H,pc.eh); sh.items.push(pc);
+  });
+  let yy=PAD;
+  shelves.forEach(s=>{ s.y=yy; s.items.forEach(pc=>pc.y=yy); yy+=s.H+GAP; });
+  /* a run is a stretch of touching, equal-height parts: one outline serves it */
+  const runs=[];
+  shelves.forEach(s=>{
+    let r=null;
+    s.items.forEach(pc=>{
+      if(!r||Math.abs(r.H-pc.eh)>0.01||Math.abs(r.x0+r.w-pc.x)>0.01){
+        r={x0:pc.x,y:s.y,H:pc.eh,w:0,items:[]}; runs.push(r);
+      }
+      r.w+=pc.ew; r.items.push(pc);
+    });
+  });
+  return {pieces,W:bedW,H:Math.max(yy-GAP+PAD,40),runs,shelves,share,over,turned};
+}
+
+function build(){
+  const p={}; IDS.forEach(k=>p[k]=num(k));
+  p.ssBoth=g('ssb').checked; p.sgOn=g('stg').checked;
+  const qty={}; PARTS.forEach(({k})=>qty[k]=parseInt(g(qid(k)).value,10)||0);
+  const share=g('sh').checked;
+  const {pieces,Ltop,Lbot,T}=buildPieces(p,g('mkN').checked,g('mkT').checked,g('nt').checked,p.nd,qty);
+  const ny=nest(pieces.filter(x=>x.mat===NYL),p.bw,share,g('rotNy').checked);
+  const tp=nest(pieces.filter(x=>x.mat===TPU),p.bw,share,g('rotTp').checked);
+  const fullBed=g('fb').checked;
+  [ny,tp].forEach(sh=>{ sh.contentH=sh.H; if(fullBed) sh.H=p.bh; });
+
+  const msgs=[];
+  [['Nylon',ny],['TPU',tp]].forEach(([nm,sh])=>{
+    if(!sh.pieces.length){ msgs.push(['wn',`${nm}: nothing selected, so there is no sheet to cut.`]); return; }
+    if(sh.over) msgs.push(['er',`${nm}: a part is wider than the ${fmt(p.bw)} bed.`]);
+    if(sh.contentH>p.bh) msgs.push(['er',`${nm} parts need ${fmt(sh.contentH)} of height, past the ${fmt(p.bh)} bed.`]);
+    const area=sh.pieces.reduce((a,pc)=>a+pc.W*pc.H,0), box=sh.W*sh.contentH;
+    const u=box>0?Math.round(100*area/box):0;
+    msgs.push([u>=75?'ok':'wn',
+      `${nm}: ${u}% of a ${fmt(sh.W)} × ${fmt(sh.contentH)} piece ends up as part — ${fmt(sh.contentH)} off the roll.`]);
+    if(sh.turned) msgs.push([nm==='Nylon'?'wn':'ok',
+      nm==='Nylon'
+        ? `${nm}: ${sh.turned} part size${sh.turned>1?'s':''} turned 90° to pack tighter — that swaps warp for weft on those parts. Check it is acceptable before cutting.`
+        : `${nm}: ${sh.turned} part size${sh.turned>1?'s':''} turned 90° to pack tighter.`]);
+  });
+  if(qty.topNy>0||qty.botNy>0||qty.colNyT>0||qty.colNyB>0){
+    const longEdge=p.sm+p.ss;
+    msgs.push(['ok',p.ss>0
+      ? `Seam guide: ${fmt2(p.sm)} from the end edges, ${fmt2(longEdge)} from the long edges of the top and bottom nylon (${fmt2(p.sm)} on the column parts, which carry no side-by-side seam).`
+      : `Seam guide: ${fmt2(p.sm)} from every cut edge.`]);
+    if(p.sgOn && (qty.topNy>0||qty.botNy>0)){
+      const n=Math.max(1,Math.round(p.ga||1)), v=mm=>parseFloat((mm/F()).toFixed(2)), t=[], b=[];
+      for(let i=0;i<=n;i++){ t.push(v(p.sm+p.Lc+p.Ls*i/n)); b.push(v(p.sm+p.Lc+p.Lg*i/n)); }
+      msgs.push(['ok',`Gather pairing, measured along each piece: top ${t.join(' / ')} against bottom ${b.join(' / ')} ${UNIT}. Pin in order — each interval eases ${fmt2((p.Ls-p.Lg)/n)} of fullness.`]);
+    }
+    if(p.sgOn && p.sp>0){
+      const per=Math.max(0,Math.floor((p.Lc*2+p.Ls)/p.sp));
+      msgs.push(['ok',`Stitch track at ${fmt2(p.sp)} pitch: about ${per} holes along each long seam of the top nylon, all in the allowance.`]);
+    }
+    if(p.sgOn && p.ds>=p.sm) msgs.push(['er',
+      `Stitch hole ⌀ ${fmt2(p.ds)} does not fit in a ${fmt2(p.sm)} allowance. Shrink the hole or widen the cut margin.`]);
+  }
+  const tpuLen=Ltop+2*p.ea;
+  if(qty.chTp>0){
+  if(tpuLen>p.sl) msgs.push(['er',`Chamber TPU long seam is ${fmt(tpuLen)}, past the ${fmt(p.sl)} sealer bar — it would need two overlapping impulses.`]);
+  else if(tpuLen>p.sl-20) msgs.push(['wn',`Chamber TPU long seam is ${fmt(tpuLen)} against a ${fmt(p.sl)} bar — only ${fmt(p.sl-tpuLen)} spare.`]);
+  else msgs.push(['ok',`Long seam ${fmt(tpuLen)}: one impulse on a ${fmt(p.sl)} bar.`]);
+  }
+  if(p.Lg>p.Ls) msgs.push(['er','Gathered centre is longer than the relaxed fabric. The elastic has nothing to take up.']);
+  (function(){
+    const H=p.Wt+2*p.fl, fold=H/2, y=fold-p.ho;
+    const lo=y-p.co, hi=y+p.co;
+    if(p.ho<=0 || y<=p.fl) msgs.push(['wn','TPU hole row sits in the flange or past the fold. Change the offset from fold.']);
+    else if(lo<p.fl+2 || hi>fold-2)
+      msgs.push(['wn',`Chamber pair spans ${fmt2(lo)} to ${fmt2(hi)} from the TPU edge; the usable face runs ${fmt2(p.fl)} to ${fmt2(fold)}. Centre it by setting offset from fold to ${fmt2(fold-(p.fl+fold)/2)}.`]);
+  })();
+  if(p.ci>=p.Lc) msgs.push(['er','Column hole inset is past the column length.']);
+  [['Small',p.bs,p.dct,p.dcn],['Large',p.bb,p.dmt,p.dmn]].forEach(([nm,barb,tpu,nyl])=>{
+    if(tpu<=0||barb<=0) return;
+    const st=100*(barb/tpu-1);
+    const t=`${nm} port: TPU hole ${fmt2(tpu)} on a ${fmt2(barb)} shank — ${st.toFixed(0)}% hoop strain.`;
+    if(st<5) msgs.push(['er',t+' No interference, so nothing seals.']);
+    else if(st>45) msgs.push(['wn',t+' Very tight; the film may tear on insertion.']);
+    else msgs.push(['ok',t]);
+    if(nyl<barb) msgs.push(['wn',`${nm} port: nylon hole ${fmt2(nyl)} is under the ${fmt2(barb)} shank. Woven nylon barely stretches — make it a clearance fit.`]);
+  });
+
+  return {ny,tp,pieces,msgs,Ltop,Lbot,p,qty,T};
+}
+
+function sheetSvg(sh,forExport,only,forceCol){
+  const s=[];
+  /* viewBox units are mm; width and height carry the physical size in cm */
+  s.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${(sh.W/10).toFixed(3)}cm" height="${(sh.H/10).toFixed(3)}cm" viewBox="0 0 ${sh.W} ${sh.H}">`);
+  const em=(d,col)=>`<path d="${d}" fill="none" stroke="${col}" stroke-width="0.1"/>`;
+  const L={mk:[],nt:[],ho:[],sg:[],cut:[]};
+  sh.pieces.forEach(pc=>{
+    const t=pc.rot?`translate(${(pc.x+pc.H).toFixed(3)} ${pc.y}) rotate(90) `
+                  :`translate(${pc.x} ${pc.y}) `;
+    pc.mk.forEach(d=>L.mk.push(`<g transform="${t}">${em(d,C.mk)}</g>`));
+    pc.nt.forEach(d=>L.nt.push(`<g transform="${t}">${em(d,C.nt)}</g>`));
+    pc.ho.forEach(([x,y,d])=>L.ho.push(`<g transform="${t}"><circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${(d/2).toFixed(3)}" fill="none" stroke="${C.ho}" stroke-width="0.1"/></g>`));
+    (pc.sg||[]).forEach(([x,y,d])=>L.sg.push(`<g transform="${t}"><circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${(d/2).toFixed(3)}" fill="none" stroke="${C.sg}" stroke-width="0.1"/></g>`));
+    if(!sh.share) pc.cuts.forEach(d=>L.cut.push(`<g transform="${t}">${em(d,pc.col)}</g>`));
+  });
+  if(sh.share&&sh.runs) sh.runs.forEach(r=>{
+    if(!r.items.length) return;
+    const col=r.items[0].col, x1=r.x0, x2=r.x0+r.w, y1=r.y, y2=r.y+r.H;
+    L.cut.push(em(`M${x1} ${y1} H${x2}`,col));
+    L.cut.push(em(`M${x1} ${y2} H${x2}`,col));
+    L.cut.push(em(`M${x1} ${y1} V${y2}`,col));
+    r.items.forEach(pc=>L.cut.push(em(`M${pc.x+pc.W} ${y1} V${y2}`,col)));
+  });
+  if(only){
+    const lays=[].concat(only).filter(k=>L[k]&&L[k].length);
+    if(!lays.length) return '';
+    lays.forEach(k=>s.push(`<g id="${k}">${L[k].join('')}</g>`));
+    s.push('</svg>');
+    let out=s.join('');
+    /* one job means one setting, so a merged file carries one colour */
+    if(forceCol) out=out.replace(/stroke="#[0-9A-Fa-f]{6}"/g,`stroke="${forceCol}"`);
+    return out;
+  }
+  s.push(`<g id="marks">${L.mk.join('')}</g><g id="notches">${L.nt.join('')}</g>`);
+  s.push(`<g id="holes">${L.ho.join('')}</g><g id="stitch">${L.sg.join('')}</g><g id="cuts">${L.cut.join('')}</g>`);
+  if(!forExport) sh.pieces.forEach(pc=>s.push(`<text x="${(pc.x+3).toFixed(1)}" y="${(pc.y-3).toFixed(1)}" font-size="7" fill="#9a9a9a" font-family="sans-serif">${pc.name}</text>`));
+  s.push('</svg>');
+  return s.join('');
+}
+
+let LAST=null;
+function paint(el,sh){
+  el.setAttribute('viewBox',`0 0 ${sh.W} ${sh.H}`);
+  el.innerHTML=sheetSvg(sh,false).replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
+}
+function render(){
+  const L=build(); LAST=L;
+  PARTS.forEach(({k})=>{ const t=L.T[k], el=g('d_'+k);
+    if(el&&t) el.textContent=`${parseFloat((t.W/F()).toFixed(2))} × ${parseFloat((t.H/F()).toFixed(2))} ${UNIT}`; });
+  paint(g('viewNy'),L.ny); paint(g('viewTp'),L.tp);
+  g('dimNy').textContent=`${fmt(L.ny.W)} × ${fmt(L.ny.H)}`;
+  g('dimTp').textContent=`${fmt(L.tp.W)} × ${fmt(L.tp.H)}`;
+  g('msgs').innerHTML=L.msgs.map(([k,t])=>`<div class="msg ${k}">${t}</div>`).join('');
+  const pl=prints(['ny','tp']);
+  g('prnt').innerHTML=`<tr><th>#</th><th>Sheet</th><th>Operation</th><th>File</th><th>Start at (s/p/f)</th><th></th></tr>`+
+    (pl.length?pl.map((f,i)=>`<tr><td class="n">${f.step}</td><td>${f.mat==='nylon'?'Nylon':'TPU'}</td>`+
+      `<td>${f.what}</td><td style="font-size:11px;color:var(--ink3);word-break:break-all">${f.file}</td>`+
+      `<td class="n">${f.set}</td><td><button data-cpi="${i}" style="padding:3px 9px;font-size:12px">Copy</button></td></tr>`).join('')
+     :`<tr><td colspan="6" style="color:var(--ink3)">No parts selected.</td></tr>`);
+  g('prnt').querySelectorAll('[data-cpi]').forEach(b=>{
+    b.onclick=()=>{ const f=pl[+b.getAttribute('data-cpi')];
+      navigator.clipboard?.writeText(f.svg).then(
+        ()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500);},
+        ()=>status('wn','Clipboard blocked. Open the page in a browser tab to save the files.')); };
+  });
+  const uniq=[]; const byKey=new Map();
+  L.pieces.forEach(pc=>{ if(!byKey.has(pc.key)){ byKey.set(pc.key,pc); uniq.push(pc); } });
+  g('tbl').innerHTML=`<tr><th>Piece</th><th>Sheet</th><th>Qty</th><th>Cut size (${UNIT})</th><th>Finished (${UNIT})</th></tr>`+
+    (uniq.length?uniq.map(pc=>{
+      const f=pc.fin.map(v=>parseFloat((v/F()).toFixed(2))).join(' × ');
+      const fold=pc.fold!==undefined?`, folds to ${parseFloat((pc.fold/F()).toFixed(2))}`:'';
+      return `<tr><td>${pc.base||pc.name}</td><td>${pc.mat===NYL?'Nylon':'TPU'}</td>`+
+             `<td class="n">${pc.qty}</td>`+
+             `<td class="n">${parseFloat((pc.W/F()).toFixed(2))} × ${parseFloat((pc.H/F()).toFixed(2))}</td>`+
+             `<td class="n">${f}${fold}</td></tr>`;
+    }).join(''):`<tr><td colspan="5" style="color:var(--ink3)">No parts selected.</td></tr>`);
+}
+
+function switchUnit(u){
+  if(u===UNIT) return;
+  const mm={}; IDS.forEach(k=>mm[k]=num(k));
+  UNIT=u; applyUnit(); setFromMm(mm); render();
+}
+g('uCm').onclick=()=>switchUnit('cm');
+g('uMm').onclick=()=>switchUnit('mm');
+
+IDS.forEach(k=>g(k).addEventListener('input',render));
+['mkN','mkT','nt','stg','fb','sh','ssb','rotNy','rotTp'].forEach(k=>g(k).addEventListener('change',render));
+g('grp').addEventListener('change',render);
+
+const tag=()=>{const c=LAST.p.Lc/10, s=LAST.p.Lg/10;
+  return `Lc${parseFloat(c.toFixed(2))}cm_Lg${parseFloat(s.toFixed(2))}cm`;};
+let DLp=null;
+/* In the artifact viewer a plain download link does nothing, so saving goes
+   through the host capability, which can take a moment to appear. On an
+   ordinary web host it never appears, so the wait is kept short and the page
+   falls back to a blob link, which works in a normal browser tab. */
+function getDL(){
+  if(DLp) return DLp;
+  DLp=(async()=>{
+    for(let i=0;i<3;i++){
+      try{ if(window.claude && window.claude.use){ const d=await window.claude.use('downloads'); if(d) return d; } }
+      catch(e){}
+      await new Promise(r=>setTimeout(r,350));
+    }
+    return null;
+  })();
+  return DLp;
+}
+function blobSave(name,text){
+  try{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([text],{type:'image/svg+xml'}));
+    a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    return true;
+  }catch(e){ return false; }
+}
+function status(kind,text){
+  let el=document.getElementById('dlmsg');
+  if(!el){ el=document.createElement('div'); el.id='dlmsg'; g('msgs').prepend(el); }
+  el.className='msg '+kind; el.textContent=text;
+}
+/* every file keeps the same page size and origin, so consecutive prints land
+   on the same spot: load the stock once and leave it alone */
+function prints(keys){
+  const out=[], mode=(g('grp')&&g('grp').value)||'mc';
+  keys.forEach(key=>{
+    const sh=LAST[key]; if(!sh||!sh.pieces.length) return;
+    const mat=key==='ny'?'nylon':'tpu';
+    let step=0;
+    GROUPS[mode].forEach(grp=>{
+      const svg=sheetSvg(sh,true,grp.lays,grp.merge?C[key]:null);
+      if(!svg) return;
+      step++;
+      out.push({key,mat,op:grp.name,what:grp.what,step,
+        file:`actuator_${mat}_${step}-${grp.name}_${tag()}.svg`,
+        set:SETTING[key][grp.name==='marks'?'score':'cut'],svg});
+    });
+  });
+  return out;
+}
+async function saveList(btn,list){
+  const was=btn.textContent; btn.disabled=true; btn.textContent='Saving\u2026';
+  let ok=0, blocked=0;
+  for(const f of list){
+    try{
+      const dl=await getDL();
+      if(dl){ await dl.save({filename:f.file,data:f.svg}); ok++; }
+      else if(blobSave(f.file,f.svg)) ok++; else blocked++;
+    }catch(e){ blocked++; }
+  }
+  btn.textContent = ok===list.length ? `Saved ${ok}` : ok ? `Saved ${ok} of ${list.length}` : 'Not saved';
+  if(blocked) status('wn','This view would not let the page save files. Use the copy button on each row instead.');
+  else status('ok',`Saved ${ok} file${ok===1?'':'s'}. Run them in the numbered order; the outline is last.`);
+  setTimeout(()=>{btn.textContent=was;btn.disabled=false;},2200);
+}
+g('dlNy').onclick=e=>saveList(e.currentTarget,prints(['ny']));
+g('dlTp').onclick=e=>saveList(e.currentTarget,prints(['tp']));
+g('dl').onclick=e=>saveList(e.currentTarget,prints(['ny','tp']));
+g('cp').onclick=()=>{
+  const p=LAST.p;
+  const txt=`units=${UNIT}, `+IDS.map(k=>`${k}=${parseFloat((p[k]/F()).toFixed(3))}`).join(', ')+
+    ` | nylonMarks=${g('mkN').checked} tpuMarks=${g('mkT').checked} notches=${g('nt').checked} fullBed=${g('fb').checked}`+
+    ` | seamBothEdges=${g('ssb').checked} shareCuts=${g('sh').checked} rotNy=${g('rotNy').checked} rotTp=${g('rotTp').checked}`+
+    ` | qty ${PARTS.map(({k,n})=>`${n}=${LAST.qty[k]}`).join(', ')}`+
+    ` | top nylon ${parseFloat((LAST.Ltop/F()).toFixed(2))}, bottom nylon ${parseFloat((LAST.Lbot/F()).toFixed(2))}`;
+  navigator.clipboard?.writeText(txt).then(()=>{g('cp').textContent='Copied';setTimeout(()=>g('cp').textContent='Copy settings',1400)},()=>{});
+};
+
+function buildQtyRows(){
+  g('qtyBox').innerHTML=PARTS.map(({k,n})=>
+    `<div class="f"><label for="${qid(k)}">${n}<span class="qd" id="d_${k}"></span></label>`+
+    `<input type="number" id="${qid(k)}" min="0" step="1" value="${ONE[k]}"></div>`).join('');
+  PARTS.forEach(({k})=>g(qid(k)).addEventListener('input',render));
+}
+buildQtyRows();
+g('pRst').onclick=()=>{ PARTS.forEach(({k})=>g(qid(k)).value=ONE[k]); render(); };
+
+applyUnit(); setFromMm(DEF); render();
+</script>
+</body>
+</html>
