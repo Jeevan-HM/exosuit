@@ -18,7 +18,9 @@ h3{font-size:13px;font-weight:500;margin:18px 0 8px;color:var(--ink3);letter-spa
 h3:first-child{margin-top:0}
 .sub{color:var(--ink2);font-size:15px;margin:0 0 24px;max-width:72ch}
 .grid{display:grid;grid-template-columns:310px 1fr;gap:20px;align-items:start}
-@media(max-width:860px){.grid{grid-template-columns:1fr}}
+/* settings scroll on their own beside the previews, so a change shows without scrolling back up */
+.settings{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:860px){.grid{grid-template-columns:1fr}.settings{position:static;max-height:none;overflow:visible}}
 section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin:0 0 16px}
 .shead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
 .dim{font-size:13px;color:var(--ink3);font-variant-numeric:tabular-nums}
@@ -64,7 +66,7 @@ button:disabled{opacity:.4;cursor:default}
 <p class="sub">Set the dimensions, check the layout, download one SVG per material. Colours map to cut settings in the Epilog driver; strokes are hairline so they vector-cut rather than raster.</p>
 
 <div class="grid">
-  <section style="margin:0">
+  <section class="settings" style="margin:0">
     <h3>Units</h3>
     <div class="units">
       <button id="uCm" aria-pressed="true">cm</button>
