@@ -9,7 +9,7 @@ from pathlib import Path
 
 from build_intent_data import KINDS, build, demo_context, make_record
 from evaluate import score_answer
-from exosuit_intent import assert_disjoint, proposal, read_records, validate_plan
+from exosuit_intent import assert_disjoint, enforce_limits, proposal, read_records, validate_plan
 
 
 class IntentContractTests(unittest.TestCase):
@@ -103,6 +103,21 @@ class IntentContractTests(unittest.TestCase):
         self.assertTrue(score["contract_valid"])
         self.assertFalse(score["decision_correct"])
         self.assertFalse(score_answer("not JSON", self.plan, self.context)["json_valid"])
+
+    def test_limit_guard_refuses_out_of_limit_edits_only(self):
+        too_far = copy.deepcopy(self.plan)
+        too_far["changes"][0]["value"] = 9.0  # 3 psi change, max_change is 2
+        guarded = enforce_limits(too_far, self.context)
+        self.assertEqual((guarded["status"], guarded["changes"], guarded["question"]), ("unsupported", [], None))
+        refusal = proposal(self.context, "unsupported", message="no")
+        score = score_answer(json.dumps(too_far), refusal, self.context)
+        self.assertFalse(score["decision_correct"])
+        self.assertTrue(score["decision_with_guard"])
+        self.assertEqual(enforce_limits(self.plan, self.context), self.plan)  # allowed edits pass unchanged
+        wrong_session = copy.deepcopy(too_far)
+        wrong_session["context_id"] = "another patient"
+        with self.assertRaises(ValueError):  # a bad envelope is rejected, not turned into a refusal
+            enforce_limits(wrong_session, self.context)
 
     def test_generated_splits_and_duplicate_group_detection(self):
         with tempfile.TemporaryDirectory() as directory:

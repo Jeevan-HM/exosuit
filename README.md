@@ -50,8 +50,39 @@ show that the rules or the wording match what therapists mean. 6000 is a startin
 size, not a proven requirement: compare 1500, 3000, and 6000 on validation.
 
 `python3 verify_intent_data.py` also prints a word-matching baseline without any
-language model (19% exact on validation, 27% on test). A trained model must do far
+language model (23% exact on validation, 28% on test). A trained model must do far
 better than that to be useful.
+
+## Scoring and the limit guard
+
+`evaluate.py` reports `decision_correct` for the raw model and `decision_with_guard`
+for the model behind the application's limit guard (`enforce_limits` in
+`exosuit_intent.py`). The guard turns a proposed edit that breaks min/max,
+max_change, writable, or timing order into an `unsupported` refusal; anything else
+that fails validation is still rejected. Limits should be enforced by this
+deterministic code, not left to the model. To re-score saved results without a GPU:
+
+```bash
+python3 evaluate.py --data intent_data_v2/validation.jsonl --rescore evaluations/phi4-12k-r16-validation.jsonl --output evaluations/phi4-12k-r16-validation-guard.jsonl
+```
+
+## Next run: phi4-12k-v3 (Windows GPU)
+
+Phi4-12k-r16 (12k examples, 8 epochs requested) reached 79.1% on validation, 93.3% with
+the guard. Training loss was near zero after epoch 1, and it read "pull ... back" as
+an increase because training only used "push {timing} back" (later). The training
+frames now include "back" meaning decrease, more vague-amount wording, and more stop
+wording. Validation and test files are unchanged, so results stay comparable.
+
+```powershell
+.\.venv\Scripts\python.exe build_intent_data.py --output intent_data_v3_12k --train-size 12000
+.\.venv\Scripts\python.exe verify_intent_data.py --data intent_data_v3_12k
+.\.venv\Scripts\python.exe train.py --data intent_data_v3_12k --output runs\phi4-12k-v3 --epochs 2 --batch-size 16 --gradient-accumulation 1
+.\.venv\Scripts\python.exe evaluate.py --data intent_data_v2\validation.jsonl --adapter runs\phi4-12k-v3\adapter --output evaluations\phi4-12k-v3-validation.jsonl
+```
+
+Expected train.jsonl SHA-256: `d0715b6d81dd7cbcf977f5869286605b4f0c66a3dba50e1940905033bf209870`.
+Keep the test split for one final evaluation of the chosen adapter.
 
 ## Quick Start
 

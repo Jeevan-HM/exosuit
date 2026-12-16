@@ -13,13 +13,16 @@ from exosuit_intent import (
     DEVICE_CHOICES,
     DTYPE_CHOICES,
     decision_key,
+    enforce_limits,
     read_records,
     resolve_device,
     resolve_dtype,
     validate_plan,
 )
 
-METRICS = ("json_valid", "contract_valid", "decision_correct")
+# decision_with_guard: the decision after the application's limit guard
+# (enforce_limits) turns an out-of-limit proposal into an unsupported refusal.
+METRICS = ("json_valid", "contract_valid", "decision_correct", "decision_with_guard")
 
 
 def score_answer(text: str, expected: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
@@ -27,17 +30,69 @@ def score_answer(text: str, expected: dict[str, Any], context: dict[str, Any]) -
     try:
         actual = json.loads(text)
     except (ValueError, TypeError):
-        return {"json_valid": False, "contract_valid": False, "decision_correct": False, "error": "Invalid JSON"}
+        return {"json_valid": False, "contract_valid": False, "decision_correct": False,
+                "decision_with_guard": False, "error": "Invalid JSON"}
+    try:
+        guarded = enforce_limits(actual, context)
+        with_guard = decision_key(guarded) == decision_key(expected)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        with_guard = False
     try:
         validate_plan(actual, context)
     except (ValueError, TypeError, KeyError) as error:
-        return {"json_valid": True, "contract_valid": False, "decision_correct": False, "error": str(error)}
+        return {"json_valid": True, "contract_valid": False, "decision_correct": False,
+                "decision_with_guard": with_guard, "error": str(error)}
     return {
         "json_valid": True,
         "contract_valid": True,
         "decision_correct": decision_key(actual) == decision_key(expected),
+        "decision_with_guard": with_guard,
         "error": None,
     }
+
+
+def summarize(rows: list[dict[str, Any]], header: dict[str, Any]) -> dict[str, Any]:
+    """Totals, rates, and per-kind counts for scored output rows."""
+    totals: dict[str, int] = defaultdict(int)
+    by_kind: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for row in rows:
+        totals["examples"] += 1
+        by_kind[row["kind"]]["examples"] += 1
+        for metric in METRICS:
+            totals[metric] += int(row["score"][metric])
+            by_kind[row["kind"]][metric] += int(row["score"][metric])
+    return {
+        **header,
+        "counts": dict(totals),
+        "rates": {k: totals[k] / totals["examples"] for k in METRICS},
+        "by_kind": {key: dict(value) for key, value in by_kind.items()},
+        "limitations": (
+            "Exact structured decision score, ignoring explanation/question wording. "
+            "decision_correct scores the raw model; decision_with_guard scores it after "
+            "the deterministic limit guard. Synthetic sets measure only this generator's "
+            "software tasks. Review the clinical intent and clarification wording "
+            "separately. No hardware or patient validation."
+        ),
+    }
+
+
+def rescore(results: Path, data: Path, output: Path) -> None:
+    """Re-score saved responses (no model needed) and write new result and summary files."""
+    contexts = {row["id"]: row["context"] for row in read_records(data)}
+    rows = [json.loads(line) for line in results.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for row in rows:
+        row["score"] = score_answer(row["response"], row["expected"], contexts[row["id"]])
+    old_summary = results.with_suffix(".summary.json")
+    header = {}
+    if old_summary.exists():
+        old = json.loads(old_summary.read_text(encoding="utf-8"))
+        header = {k: old[k] for k in ("base_model", "revision", "adapter", "device", "dtype") if k in old}
+    header["rescored_from"] = str(results)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    summary = summarize(rows, header)
+    output.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"counts": summary["counts"], "rates": summary["rates"]}, indent=2))
 
 
 def load_eval_model(
@@ -80,10 +135,14 @@ def main() -> None:
     parser.add_argument("--dtype", default="auto", choices=DTYPE_CHOICES)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--max-new-tokens", type=int, default=256)
+    parser.add_argument("--rescore", type=Path, help="Re-score an existing results .jsonl instead of generating.")
     args = parser.parse_args()
 
     if args.output.exists() or args.output.with_suffix(".summary.json").exists():
         parser.error("Choose a new output path; evaluation results will not be overwritten.")
+    if args.rescore:
+        rescore(args.rescore, args.data, args.output)
+        return
     if not 1 <= args.max_new_tokens <= 1024:
         parser.error("max-new-tokens must be between 1 and 1024.")
 
@@ -108,8 +167,7 @@ def main() -> None:
     pad_token_id = tokenizer.pad_token_id or tokenizer.eos_token_id
     context_limit = getattr(model.config, "max_position_embeddings", 4096)
 
-    totals: dict[str, int] = defaultdict(int)
-    by_kind: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    scored: list[dict[str, Any]] = []
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
     with args.output.open("w", encoding="utf-8") as handle:
@@ -147,30 +205,16 @@ def main() -> None:
             }
             handle.write(json.dumps(output) + "\n")
             handle.flush()
+            scored.append(output)
+            print(f"{len(scored)}/{len(records)} {row['id']}: decision_correct={score['decision_correct']}")
 
-            totals["examples"] += 1
-            by_kind[kind]["examples"] += 1
-            for metric in METRICS:
-                totals[metric] += int(score[metric])
-                by_kind[kind][metric] += int(score[metric])
-            print(f"{totals['examples']}/{len(records)} {row['id']}: decision_correct={score['decision_correct']}")
-
-    summary = {
+    summary = summarize(scored, {
         "base_model": model_id,
         "revision": getattr(model.config, "_commit_hash", None) or revision,
         "adapter": str(args.adapter) if args.adapter else None,
         "device": device,
         "dtype": dtype_label,
-        "counts": dict(totals),
-        "rates": {k: totals[k] / totals["examples"] for k in METRICS},
-        "by_kind": {key: dict(value) for key, value in by_kind.items()},
-        "limitations": (
-            "Exact structured decision score, ignoring explanation/question wording. "
-            "Synthetic sets measure only this generator's software tasks. Review the "
-            "clinical intent and clarification wording separately. No hardware or "
-            "patient validation."
-        ),
-    }
+    })
     args.output.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
 

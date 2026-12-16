@@ -181,6 +181,28 @@ def validate_plan(plan: dict[str, Any], context: dict[str, Any]) -> dict[str, An
     return json.loads(json.dumps(plan, allow_nan=False))
 
 
+REFUSAL_MESSAGE = (
+    "This operation is outside the current device capabilities or configured limits; no edit is proposed."
+)
+
+
+def enforce_limits(plan: Any, context: dict[str, Any]) -> dict[str, Any]:
+    """Return the checked plan, or an `unsupported` refusal if only its edits break the limits.
+
+    This is the application-side guard: the model may propose an edit that is out of
+    range, over max_change, read-only, or breaks timing order, and the deterministic
+    validator turns it into a refusal. Anything else that fails validation (wrong
+    context, bad fields) still raises, so it is rejected rather than reinterpreted.
+    """
+    try:
+        return validate_plan(plan, context)
+    except (ValueError, TypeError, KeyError):
+        if not isinstance(plan, dict) or plan.get("status") != "propose_update":
+            raise
+        refusal = dict(plan, status="unsupported", changes=[], question=None, message=REFUSAL_MESSAGE)
+        return validate_plan(refusal, context)  # raises if the envelope itself was invalid
+
+
 def decision_key(plan: dict[str, Any]) -> tuple[Any, ...]:
     """Extract canonical semantic fields for evaluation; wording is not scored."""
     changes = tuple(

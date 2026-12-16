@@ -45,7 +45,8 @@ FRAMES = {
     "down": _g(
         "decrease {ch} by {amt}|lower {ch} by {amt}|subtract {amt} from {ch}|turn {ch} down by {amt}|"
         "drop {ch} {amt}|{ch} down by {amt}|take {ch} down {amt}|reduce {ch} by {amt}|"
-        "give me {amt} less on {ch}|I want {amt} less on {ch}",
+        "give me {amt} less on {ch}|I want {amt} less on {ch}|dial {ch} back by {amt}|"
+        "back {ch} off by {amt}|wind {ch} back {amt}|roll {ch} back by {amt}",
         "pull {ch} back by {amt}|shave {amt} off {ch}|nudge {ch} downward by {amt}|{ch} needs to come down {amt}",
         "ease {ch} off by {amt}|can {ch} go down by {amt}|let's have {amt} removed from {ch}|make {ch} lower by {amt}",
     ),
@@ -64,7 +65,7 @@ FRAMES = {
     ),
     "step_down": _g(
         "decrease {ch} by {steps}|lower {ch} {steps}|take {ch} down {steps}|{ch} down {steps}|"
-        "subtract {steps} from {ch}|reduce {ch} by {steps}",
+        "subtract {steps} from {ch}|reduce {ch} by {steps}|dial {ch} back {steps}|roll {ch} back by {steps}",
         "nudge {ch} downward by {steps}|shave {steps} off {ch}",
         "move {ch} lower by {steps}|can {ch} come down {steps}",
     ),
@@ -88,13 +89,15 @@ FRAMES = {
     ),
     "vague_up": _g(
         "give a little more on {ch}|increase {ch} a bit|a bit more on {ch} please|turn {ch} up slightly|"
-        "the patient needs more on {ch}|raise {ch} some",
+        "the patient needs more on {ch}|raise {ch} some|bring {ch} up a little bit|"
+        "go a hair higher on {ch}|a smidge more {ch}|{ch} up just slightly",
         "nudge {ch} up a touch|could use somewhat more {ch}",
         "lean a bit harder on {ch}|{ch} could be a tad stronger",
     ),
     "vague_down": _g(
         "give a little less on {ch}|decrease {ch} a bit|a bit less on {ch} please|turn {ch} down slightly|"
-        "the patient needs less on {ch}|lower {ch} some",
+        "the patient needs less on {ch}|lower {ch} some|bring {ch} down a little bit|"
+        "go a hair lower on {ch}|a smidge less {ch}|dial {ch} back a little",
         "nudge {ch} down a touch|could use somewhat less {ch}",
         "back off a bit on {ch}|{ch} could be a tad gentler",
     ),
@@ -176,7 +179,8 @@ FRAMES = {
     ),
     "stop": _g(
         "stop the exosuit now|stop|pause assistance|please stop assistance|halt the suit|pause the exosuit|"
-        "stop stop|turn it off now|deflate now",
+        "stop stop|turn it off now|deflate now|turn the assistance off immediately|"
+        "cut the assistance now|power the suit down right now|switch off assistance at once",
         "shut the assistance off right away|hold everything",
         "kill the assistance|freeze, switch the suit off",
     ),
