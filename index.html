@@ -8,9 +8,7 @@
 :root{--bg:#faf9f7;--panel:#fff;--ink:#1f1d1b;--ink2:#5d5853;--ink3:#8b857e;
  --line:#e2ddd6;--line2:#cdc6bd;--good:#0F6E56;--goodl:#E1F5EE;--bad:#A32D2D;--badl:#FCEBEB;
  --warn:#854F0B;--warnl:#FAEEDA}
-@media (prefers-color-scheme:dark){:root{--bg:#171615;--panel:#201f1d;--ink:#edeae6;--ink2:#a9a39c;
- --ink3:#7d7770;--line:#332f2c;--line2:#453f3a;--good:#5DCAA5;--goodl:#0c2b23;--bad:#F09595;
- --badl:#2e1414;--warn:#FAC775;--warnl:#3a2a0e}}
+:root{color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.6}
 .wrap{max-width:1140px;margin:0 auto;padding:36px 24px 80px}
@@ -37,7 +35,9 @@ section{background:var(--panel);border:1px solid var(--line);border-radius:12px;
 .units{display:flex;gap:6px}
 .units button{padding:5px 14px;font-size:13px}
 .units button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-svg.view{display:block;width:100%;height:auto;background:transparent;border:1px solid var(--line);border-radius:8px}
+svg.view{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px}
+/* on screen only: the exported files keep hairline strokes for vector cutting */
+svg.view path,svg.view circle{vector-effect:non-scaling-stroke;stroke-width:1.3px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-top:10px}
 .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 table{border-collapse:collapse;width:100%;font-size:13px;margin-top:4px}
@@ -113,6 +113,7 @@ button:disabled{opacity:.4;cursor:default}
     <div class="chk"><input type="checkbox" id="nt" checked><label for="nt">Cut edge notches at stations</label></div>
     <div class="chk"><input type="checkbox" id="stg" checked><label for="stg">Alignment holes (read from both faces)</label></div>
     <div class="f"><label for="ds">Alignment hole ⌀</label><input type="number" id="ds"><span class="u" data-u></span></div>
+    <div class="f"><label for="hc">Hole clearance from score lines</label><input type="number" id="hc"><span class="u" data-u></span></div>
     <div class="f"><label for="ga">Gather divisions</label><input type="number" id="ga" min="1" step="1"></div>
     <div class="f"><label for="sp">Extra holes along seam (0 = off)</label><input type="number" id="sp"><span class="u" data-u></span></div>
     <div class="chk"><input type="checkbox" id="sh" checked><label for="sh">Share cut lines between touching parts</label></div>
@@ -175,11 +176,11 @@ button:disabled{opacity:.4;cursor:default}
 </div>
 
 <script>
-const IDS=['Lc','Ls','Lg','Wt','Wb','fl','ea','ec','sm','ss','ds','sp','ga','ci','co','bs','bb','dcn','dmn','dct','dmt','ho','nd','bw','bh','sl'];
+const IDS=['Lc','Ls','Lg','Wt','Wb','fl','ea','ec','sm','ss','ds','hc','sp','ga','ci','co','bs','bb','dcn','dmn','dct','dmt','ho','nd','bw','bh','sl'];
 /* every stored value is in mm; the interface converts */
-const DEF={Lc:150,Ls:140,Lg:60,Wt:80,Wb:40,fl:10,ea:20,ec:10,sm:5,ss:10,ds:1.5,sp:0,ga:4,ci:40,co:15,
+const DEF={Lc:150,Ls:140,Lg:60,Wt:80,Wb:40,fl:10,ea:20,ec:10,sm:5,ss:10,ds:1.5,hc:1.5,sp:0,ga:4,ci:40,co:15,
  bs:4.44,bb:5.91,dcn:4.7,dmn:6.2,dct:3.8,dmt:5.0,ho:20,nd:4,bw:1016,bh:711,sl:500};
-const STEP={Lc:5,Ls:5,Lg:5,Wt:5,Wb:5,fl:1,ea:5,ec:5,sm:1,ss:1,ds:0.1,sp:5,ga:1,ci:5,co:1,
+const STEP={Lc:5,Ls:5,Lg:5,Wt:5,Wb:5,fl:1,ea:5,ec:5,sm:1,ss:1,ds:0.1,hc:0.5,sp:5,ga:1,ci:5,co:1,
  bs:0.1,bb:0.1,dcn:0.1,dmn:0.1,dct:0.1,dmt:0.1,ho:1,nd:1,bw:1,bh:1,sl:1};
 const C={ny:'#FF0000',tp:'#0000FF',ho:'#00FF00',nt:'#FF00FF',mk:'#00FFFF',sg:'#FF6600'};
 /* One print per operation, in run order: anything that frees the part comes
@@ -247,9 +248,31 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
   const Ltop=p.Lc*2+p.Ls, Lbot=p.Lc*2+p.Lg, m=p.sm, T={};
   const ss=p.ss||0, sides=p.ssBoth?2:1, oy=m+ss, sgOn=p.sgOn;
   /* A hole reads from either face, so it guides a seam you sew blind. Each one
-     is pushed out by its own radius: it is tangent to the stitch line from the
-     allowance side, so the finished rectangle keeps its full size and no needle
-     has to pass through a melted rim. */
+     sits out in the allowance by its own radius plus the clearance, so it never
+     touches the engraved stitch line, the finished rectangle keeps its full size
+     and no needle has to pass through a melted rim. */
+  const hc=Math.max(0,p.hc||0);
+  /* Score lines are kept as straight segments and broken wherever they pass
+     within the clearance of a hole, so no hole is cut through an engraved line
+     (the column TPU port, for one, sits on the fold on purpose). */
+  const hl=(y,x1,x2)=>[x1,y,x2,y], vl=(x,y1,y2)=>[x,y1,x,y2];
+  const box=(x,y,w,h)=>[hl(y,x,x+w),vl(x+w,y,y+h),hl(y+h,x,x+w),vl(x,y,y+h)];
+  const clip=(segs,holes)=>{
+    const out=[], r3=v=>parseFloat(v.toFixed(3));
+    segs.forEach(([x1,y1,x2,y2])=>{
+      const hz=Math.abs(y1-y2)<1e-9, c=hz?y1:x1;
+      let iv=[[Math.min(hz?x1:y1,hz?x2:y2),Math.max(hz?x1:y1,hz?x2:y2)]];
+      holes.forEach(([hx,hy,d])=>{
+        const R=d/2+hc, off=Math.abs((hz?hy:hx)-c);
+        if(off>=R-1e-9) return;
+        const w=Math.sqrt(R*R-off*off), at=hz?hx:hy, lo=at-w, hi=at+w;
+        iv=iv.flatMap(([s,e])=>(hi<=s||lo>=e)?[[s,e]]:
+          [[s,lo],[hi,e]].filter(([a,b])=>b-a>0.05));
+      });
+      iv.forEach(([s,e])=>out.push(hz?`M${r3(s)} ${r3(c)} H${r3(e)}`:`M${r3(c)} ${r3(s)} V${r3(e)}`));
+    });
+    return out;
+  };
   /* The top's relaxed centre is eased into the bottom's gathered centre, so the
      two bands get the same number of divisions at different spacings: pin hole
      to hole and the fullness is shared out evenly instead of by eye. */
@@ -259,7 +282,7 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
     return o;
   };
   const marks=(x0,y0,w,h,xs)=>{
-    const k=p.ds/2, o=[[x0-k,y0-k],[x0+w+k,y0-k],[x0-k,y0+h+k],[x0+w+k,y0+h+k]];
+    const k=p.ds/2+hc, o=[[x0-k,y0-k],[x0+w+k,y0-k],[x0-k,y0+h+k],[x0+w+k,y0+h+k]];
     (xs||[]).forEach(x=>{ o.push([x,y0-k]); o.push([x,y0+h+k]); });
     /* a dotted track the whole way round, still in the allowance, for a seam
        sewn with the engraved face hidden */
@@ -275,70 +298,64 @@ function buildPieces(p,mkN,mkT,notches,nd,qty){
 
   (function(){
     const W=Ltop+2*m,H=p.Wt+2*m+sides*ss,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],ho=[],nt=[];
-    if(mkN) mk.push(`M${m} ${oy} H${m+Ltop} V${oy+p.Wt} H${m} Z`);
+    if(mkN) mk.push(...box(m,oy,Ltop,p.Wt));
     [m+p.Lc,m+p.Lc+p.Ls].forEach(x=>{
-      if(mkN) mk.push(`M${x} ${oy} V${oy+p.Wt}`);
+      if(mkN) mk.push(vl(x,oy,oy+p.Wt));
       if(notches){nt.push(notch(x,0,nd,'top'));nt.push(notch(x,H,nd,'bot'));}
     });
     ho.push([m+p.Lc-p.ci,oy+p.Wt/2,p.dcn]);
     ho.push([m+Ltop-p.Lc+p.ci,oy+p.Wt/2,p.dcn]);
     ho.push([m+Ltop/2,oy+p.Wt/2-p.co,p.dmn]);
     ho.push([m+Ltop/2,oy+p.Wt/2+p.co,p.dmn]);
-    T.topNy={name:'Top nylon',mat:NYL,W,H,cuts,mk,ho,nt,col:C.ny,fin:[Ltop,p.Wt],
-      sg:sgOn?marks(m,oy,Ltop,p.Wt,band(m+p.Lc,p.Ls)):[]};
+    const sg=sgOn?marks(m,oy,Ltop,p.Wt,band(m+p.Lc,p.Ls)):[];
+    T.topNy={name:'Top nylon',mat:NYL,W,H,cuts,mk:clip(mk,ho.concat(sg)),ho,nt,col:C.ny,fin:[Ltop,p.Wt],sg};
   })();
 
   (function(){
     const W=Lbot+2*m,H=p.Wb+2*m+sides*ss,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],nt=[];
-    if(mkN) mk.push(`M${m} ${oy} H${m+Lbot} V${oy+p.Wb} H${m} Z`);
+    if(mkN) mk.push(...box(m,oy,Lbot,p.Wb));
     [m+p.Lc,m+p.Lc+p.Lg].forEach(x=>{
-      if(mkN) mk.push(`M${x} ${oy} V${oy+p.Wb}`);
+      if(mkN) mk.push(vl(x,oy,oy+p.Wb));
       if(notches){nt.push(notch(x,0,nd,'top'));nt.push(notch(x,H,nd,'bot'));}
     });
-    T.botNy={name:'Bottom nylon',mat:NYL,W,H,cuts,mk,ho:[],nt,col:C.ny,fin:[Lbot,p.Wb],
-      sg:sgOn?marks(m,oy,Lbot,p.Wb,band(m+p.Lc,p.Lg)):[]};
+    const sg=sgOn?marks(m,oy,Lbot,p.Wb,band(m+p.Lc,p.Lg)):[];
+    T.botNy={name:'Bottom nylon',mat:NYL,W,H,cuts,mk:clip(mk,sg),ho:[],nt,col:C.ny,fin:[Lbot,p.Wb],sg};
   })();
 
   (function(){
     const W=p.Lc+2*m,H=p.Wt+2*m,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],ho=[];
-    if(mkN) mk.push(`M${m} ${m} H${m+p.Lc} V${m+p.Wt} H${m} Z`);
+    if(mkN) mk.push(...box(m,m,p.Lc,p.Wt));
     ho.push([m+p.Lc-p.ci,m+p.Wt/2,p.dcn]);
-    T.colNyT={name:'Column nylon top',mat:NYL,W,H,cuts,mk,ho,nt:[],
-      sg:sgOn?marks(m,m,p.Lc,p.Wt):[],col:C.ny,fin:[p.Lc,p.Wt]};
+    const sg=sgOn?marks(m,m,p.Lc,p.Wt):[];
+    T.colNyT={name:'Column nylon top',mat:NYL,W,H,cuts,mk:clip(mk,ho.concat(sg)),ho,nt:[],
+      sg,col:C.ny,fin:[p.Lc,p.Wt]};
   })();
 
   (function(){
     const W=p.Lc+2*m,H=p.Wb+2*m,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[];
-    if(mkN) mk.push(`M${m} ${m} H${m+p.Lc} V${m+p.Wb} H${m} Z`);
-    T.colNyB={name:'Column nylon bottom',mat:NYL,W,H,cuts,mk,ho:[],nt:[],
-      sg:sgOn?marks(m,m,p.Lc,p.Wb):[],col:C.ny,fin:[p.Lc,p.Wb]};
+    if(mkN) mk.push(...box(m,m,p.Lc,p.Wb));
+    const sg=sgOn?marks(m,m,p.Lc,p.Wb):[];
+    T.colNyB={name:'Column nylon bottom',mat:NYL,W,H,cuts,mk:clip(mk,sg),ho:[],nt:[],
+      sg,col:C.ny,fin:[p.Lc,p.Wb]};
   })();
 
   (function(){
     const W=Ltop+2*p.ea,H=p.Wt+2*p.fl,fold=H/2,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],ho=[],nt=[];
-    if(mkT){
-      mk.push(`M0 ${fold} H${W}`);
-      mk.push(`M0 ${p.fl} H${W}`); mk.push(`M0 ${H-p.fl} H${W}`);
-      mk.push(`M${p.ea} 0 V${H}`); mk.push(`M${W-p.ea} 0 V${H}`);
-    }
+    if(mkT) mk.push(hl(fold,0,W),hl(p.fl,0,W),hl(H-p.fl,0,W),vl(p.ea,0,H),vl(W-p.ea,0,H));
     if(notches)[p.ea,W-p.ea].forEach(x=>{nt.push(notch(x,0,nd,'top'));nt.push(notch(x,H,nd,'bot'));});
     const y=fold-p.ho;
     ho.push([p.ea+p.Lc-p.ci,y,p.dct]);
     ho.push([p.ea+Ltop-p.Lc+p.ci,y,p.dct]);
     ho.push([p.ea+Ltop/2,y-p.co,p.dmt]);
     ho.push([p.ea+Ltop/2,y+p.co,p.dmt]);
-    T.chTp={name:'Chamber TPU',mat:TPU,W,H,cuts,mk,ho,nt,sg:[],col:C.tp,fin:[W,H],fold:H/2};
+    T.chTp={name:'Chamber TPU',mat:TPU,W,H,cuts,mk:clip(mk,ho),ho,nt,sg:[],col:C.tp,fin:[W,H],fold:H/2};
   })();
 
   (function(){
     const W=p.Lc+2*p.ec,H=p.Wt+2*p.fl,fold=H/2,cuts=[`M0 0 H${W} V${H} H0 Z`],mk=[],ho=[];
-    if(mkT){
-      mk.push(`M0 ${fold} H${W}`);
-      mk.push(`M0 ${p.fl} H${W}`); mk.push(`M0 ${H-p.fl} H${W}`);
-      mk.push(`M${p.ec} 0 V${H}`); mk.push(`M${W-p.ec} 0 V${H}`);
-    }
+    if(mkT) mk.push(hl(fold,0,W),hl(p.fl,0,W),hl(H-p.fl,0,W),vl(p.ec,0,H),vl(W-p.ec,0,H));
     ho.push([p.ec+p.Lc-p.ci,fold,p.dct]);
-    T.colTp={name:'Column TPU',mat:TPU,W,H,cuts,mk,ho,nt:[],sg:[],col:C.tp,fin:[W,H],fold:H/2};
+    T.colTp={name:'Column TPU',mat:TPU,W,H,cuts,mk:clip(mk,ho),ho,nt:[],sg:[],col:C.tp,fin:[W,H],fold:H/2};
   })();
 
   const out=[];
@@ -449,8 +466,8 @@ function build(){
       const per=Math.max(0,Math.floor((p.Lc*2+p.Ls)/p.sp));
       msgs.push(['ok',`Stitch track at ${fmt2(p.sp)} pitch: about ${per} holes along each long seam of the top nylon, all in the allowance.`]);
     }
-    if(p.sgOn && p.ds>=p.sm) msgs.push(['er',
-      `Stitch hole ⌀ ${fmt2(p.ds)} does not fit in a ${fmt2(p.sm)} allowance. Shrink the hole or widen the cut margin.`]);
+    if(p.sgOn && p.ds+p.hc>=p.sm) msgs.push(['er',
+      `Alignment hole ⌀ ${fmt2(p.ds)} plus ${fmt2(p.hc)} clearance does not fit in a ${fmt2(p.sm)} allowance. Shrink the hole or the clearance, or widen the cut margin.`]);
   }
   const tpuLen=Ltop+2*p.ea;
   if(qty.chTp>0){
@@ -463,7 +480,7 @@ function build(){
     const H=p.Wt+2*p.fl, fold=H/2, y=fold-p.ho;
     const lo=y-p.co, hi=y+p.co;
     if(p.ho<=0 || y<=p.fl) msgs.push(['wn','TPU hole row sits in the flange or past the fold. Change the offset from fold.']);
-    else if(lo<p.fl+2 || hi>fold-2)
+    else if(lo-p.dmt/2<p.fl+p.hc || hi+p.dmt/2>fold-p.hc)
       msgs.push(['wn',`Chamber pair spans ${fmt2(lo)} to ${fmt2(hi)} from the TPU edge; the usable face runs ${fmt2(p.fl)} to ${fmt2(fold)}. Centre it by setting offset from fold to ${fmt2(fold-(p.fl+fold)/2)}.`]);
   })();
   if(p.ci>=p.Lc) msgs.push(['er','Column hole inset is past the column length.']);
