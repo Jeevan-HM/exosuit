@@ -48,6 +48,11 @@ STATUSES = frozenset(
 FIELDS = frozenset(
     {"context_id", "state_version", "status", "changes", "question", "message"}
 )
+# Order in which answers are written. "status-first" makes the model commit to a decision
+# before it writes edits. "sorted" is alphabetical (changes before status), which is how the
+# data files are stored and how every adapter without a recorded order was trained.
+ANSWER_ORDERS = ("status-first", "sorted")
+STATUS_FIRST_FIELDS = ("context_id", "state_version", "status", "changes", "question", "message")
 CHANGE_FIELDS = frozenset({"parameter", "value", "unit"})
 VALID_ENVIRONMENTS = frozenset({"simulation", "validated_device"})
 MAX_TEXT_LENGTH = 600
@@ -242,6 +247,32 @@ def read_records(path: str | Path) -> list[dict[str, Any]]:
     if not records:
         raise ValueError(f"Empty dataset: {file_path}")
     return records
+
+
+def with_answer_order(records: list[dict[str, Any]], order: str) -> list[dict[str, Any]]:
+    """Return copies of `records` with every JSON answer, including earlier turns, in `order`.
+
+    Only key order changes. Assistant turns that are not a complete proposal stay as written.
+    """
+    if order not in ANSWER_ORDERS:
+        raise ValueError(f"Unknown answer order: {order}")
+
+    def rewrite(message: dict[str, str]) -> dict[str, str]:
+        if message["role"] != "assistant":
+            return message
+        try:
+            answer = json.loads(message["content"])
+        except ValueError:
+            return message
+        if not isinstance(answer, dict) or set(answer) != FIELDS:
+            return message
+        text = json.dumps(answer, sort_keys=True)
+        if order == "status-first":
+            answer = json.loads(text)  # keeps the inside of each change sorted
+            text = json.dumps({key: answer[key] for key in STATUS_FIRST_FIELDS})
+        return {**message, "content": text}
+
+    return [{**row, "messages": [rewrite(m) for m in row["messages"]]} for row in records]
 
 
 def assert_disjoint(splits: dict[str, list[dict[str, Any]]]) -> None:

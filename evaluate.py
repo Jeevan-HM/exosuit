@@ -18,6 +18,7 @@ from exosuit_intent import (
     resolve_device,
     resolve_dtype,
     validate_plan,
+    with_answer_order,
 )
 
 # decision_with_guard: the decision after the application's limit guard
@@ -86,13 +87,57 @@ def rescore(results: Path, data: Path, output: Path) -> None:
     header = {}
     if old_summary.exists():
         old = json.loads(old_summary.read_text(encoding="utf-8"))
-        header = {k: old[k] for k in ("base_model", "revision", "adapter", "device", "dtype") if k in old}
+        header = {k: old[k] for k in ("base_model", "revision", "adapter", "answer_order", "device", "dtype") if k in old}
     header["rescored_from"] = str(results)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     summary = summarize(rows, header)
     output.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"counts": summary["counts"], "rates": summary["rates"]}, indent=2))
+
+
+def adapter_answer_order(adapter: Path | None) -> str:
+    """Answer order recorded by train.py; runs made before it was recorded used "sorted"."""
+    if adapter:
+        # A checkpoint directory has no run_config.json of its own; its run directory does.
+        for folder in (adapter, adapter.resolve().parent):
+            config = folder / "run_config.json"
+            if config.exists():
+                arguments = json.loads(config.read_text(encoding="utf-8"))["arguments"]
+                return arguments.get("answer_order", "sorted")
+    return "sorted"
+
+
+def generate_answers(
+    model: Any, tokenizer: Any, prompts: list[list[dict[str, str]]], max_new_tokens: int
+) -> list[str]:
+    """Greedily answer a batch of chat prompts."""
+    import torch
+
+    stops = {tokenizer.eos_token_id}
+    if "<|end|>" in tokenizer.get_vocab():
+        stops.add(tokenizer.convert_tokens_to_ids("<|end|>"))
+    padding_side = tokenizer.padding_side
+    tokenizer.padding_side = "left"  # generation continues from the last token of every row
+    try:
+        inputs = tokenizer.apply_chat_template(
+            prompts, tokenize=True, add_generation_prompt=True, padding=True, return_dict=True, return_tensors="pt"
+        ).to(model.device)
+    finally:
+        tokenizer.padding_side = padding_side
+    prompt_len = inputs["input_ids"].shape[-1]
+    if prompt_len + max_new_tokens > getattr(model.config, "max_position_embeddings", 4096):
+        raise ValueError("Prompt plus requested answer exceeds the model context.")
+    with torch.inference_mode():
+        ids = model.generate(
+            **inputs,
+            max_new_tokens=max_new_tokens,
+            do_sample=False,
+            use_cache=True,
+            eos_token_id=sorted(s for s in stops if s is not None),
+            pad_token_id=tokenizer.eos_token_id if tokenizer.pad_token_id is None else tokenizer.pad_token_id,
+        )
+    return [text.strip() for text in tokenizer.batch_decode(ids[:, prompt_len:], skip_special_tokens=True)]
 
 
 def load_eval_model(
@@ -146,13 +191,12 @@ def main() -> None:
     if not 1 <= args.max_new_tokens <= 1024:
         parser.error("max-new-tokens must be between 1 and 1024.")
 
-    records = read_records(args.data)
+    answer_order = adapter_answer_order(args.adapter)
+    records = with_answer_order(read_records(args.data), answer_order)
     if args.limit is not None:
         if args.limit < 1:
             parser.error("limit must be positive.")
         records = records[: args.limit]
-
-    import torch
 
     device = resolve_device(args.device)
     torch_dtype, dtype_label = resolve_dtype(device, args.dtype)
@@ -160,12 +204,6 @@ def main() -> None:
     model, tokenizer, model_id, revision = load_eval_model(
         args.model, args.revision, args.adapter, device, torch_dtype
     )
-    stops = {tokenizer.eos_token_id}
-    if "<|end|>" in tokenizer.get_vocab():
-        stops.add(tokenizer.convert_tokens_to_ids("<|end|>"))
-    eos_token_ids = sorted(s for s in stops if s is not None)
-    pad_token_id = tokenizer.pad_token_id or tokenizer.eos_token_id
-    context_limit = getattr(model.config, "max_position_embeddings", 4096)
 
     scored: list[dict[str, Any]] = []
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -175,22 +213,7 @@ def main() -> None:
             expected = json.loads(row["messages"][-1]["content"])
             validate_plan(expected, row["context"])
 
-            inputs = tokenizer.apply_chat_template(
-                row["messages"][:-1], tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt"
-            ).to(device)
-            prompt_len = inputs["input_ids"].shape[-1]
-            if prompt_len + args.max_new_tokens > context_limit:
-                raise ValueError(f"{row['id']}: prompt plus requested answer exceeds the model context.")
-
-            with torch.inference_mode():
-                ids = model.generate(
-                    **inputs,
-                    max_new_tokens=args.max_new_tokens,
-                    do_sample=False,
-                    eos_token_id=eos_token_ids,
-                    pad_token_id=pad_token_id,
-                )
-            text = tokenizer.decode(ids[0, prompt_len:], skip_special_tokens=True).strip()
+            text = generate_answers(model, tokenizer, [row["messages"][:-1]], args.max_new_tokens)[0]
             score = score_answer(text, expected, row["context"])
 
             kind = row.get("kind", "manual")
@@ -212,6 +235,7 @@ def main() -> None:
         "base_model": model_id,
         "revision": getattr(model.config, "_commit_hash", None) or revision,
         "adapter": str(args.adapter) if args.adapter else None,
+        "answer_order": answer_order,
         "device": device,
         "dtype": dtype_label,
     })

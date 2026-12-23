@@ -8,8 +8,16 @@ import unittest
 from pathlib import Path
 
 from build_intent_data import KINDS, build, demo_context, make_record
-from evaluate import score_answer
-from exosuit_intent import assert_disjoint, enforce_limits, proposal, read_records, validate_plan
+from evaluate import adapter_answer_order, score_answer
+from exosuit_intent import (
+    STATUS_FIRST_FIELDS,
+    assert_disjoint,
+    enforce_limits,
+    proposal,
+    read_records,
+    validate_plan,
+    with_answer_order,
+)
 
 
 class IntentContractTests(unittest.TestCase):
@@ -34,6 +42,33 @@ class IntentContractTests(unittest.TestCase):
                 for parameter in record["context"]["parameters"].values():
                     self.assertLessEqual(parameter["step"], parameter["max_change"])
                     self.assertTrue(parameter["min"] <= parameter["value"] <= parameter["max"])
+
+    def test_answer_order_changes_only_key_order(self):
+        rng = random.Random(3)
+        records = [make_record(kind, "train", i, rng) for i, kind in enumerate(KINDS * 3)]
+        self.assertTrue(any(len(r["messages"]) > 3 for r in records))  # earlier answers too
+        self.assertEqual(with_answer_order(records, "sorted"), records)
+        reordered = with_answer_order(records, "status-first")
+        for old, new in zip(records, reordered, strict=True):
+            for before, after in zip(old["messages"], new["messages"], strict=True):
+                if before["role"] != "assistant":
+                    self.assertEqual(before, after)
+                    continue
+                self.assertEqual(json.loads(before["content"]), json.loads(after["content"]))
+                self.assertEqual(tuple(json.loads(after["content"])), STATUS_FIRST_FIELDS)
+        self.assertEqual(with_answer_order(reordered, "sorted"), records)
+
+    def test_evaluation_uses_the_order_the_adapter_was_trained_with(self):
+        self.assertEqual(adapter_answer_order(None), "sorted")
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            (run / "checkpoint-750").mkdir()
+            config = run / "run_config.json"
+            config.write_text(json.dumps({"arguments": {}}))  # older run
+            self.assertEqual(adapter_answer_order(run), "sorted")
+            config.write_text(json.dumps({"arguments": {"answer_order": "status-first"}}))
+            self.assertEqual(adapter_answer_order(run), "status-first")
+            self.assertEqual(adapter_answer_order(run / "checkpoint-750"), "status-first")
 
     def test_validator_never_mutates_device_state(self):
         before = copy.deepcopy(self.context)

@@ -105,7 +105,8 @@ Try learning rates 0.00005 and 0.0001, ranks 16 and 32, and one to three epochs.
 Use a new output directory for each run. Judge command correctness by category,
 not only training/validation loss. Earlier checkpoint directories can also be
 loaded with evaluate.py. The adapter initially exported by train.py is chosen
-using validation loss; select your final candidate using validation decisions
+by validation decisions with the limit guard (--select-by loss uses loss
+instead); select your final candidate using validation decisions by category
 and therapist review. Keep test results out of model selection.
 
     .\.venv\Scripts\python.exe evaluate.py --data intent_data_v2/test.jsonl --adapter runs/phi4-pilot/adapter --output evaluations/phi4-tuned-test.jsonl

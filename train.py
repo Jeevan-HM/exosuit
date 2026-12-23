@@ -12,7 +12,9 @@ from typing import Any
 
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
+from evaluate import generate_answers, score_answer
 from exosuit_intent import (
+    ANSWER_ORDERS,
     BASE_MODEL,
     DEVICE_CHOICES,
     DTYPE_CHOICES,
@@ -25,6 +27,7 @@ from exosuit_intent import (
     sha256,
     synchronize_device,
     validate_plan,
+    with_answer_order,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -37,6 +40,40 @@ TRACKED_PACKAGES = (
     "huggingface-hub",
     "safetensors",
 )
+
+
+SELECTION_METRICS = ("decision_with_guard", "decision_correct", "loss")
+
+
+def decision_trainer(records: list[dict[str, Any]], max_new_tokens: int = 256, **trainer_kwargs: Any) -> Any:
+    """Build a Trainer whose evaluation also answers `records` and reports decision accuracy.
+
+    The scores are added in `evaluation_loop`, before metrics reach the log, early
+    stopping, and best-checkpoint selection.
+    """
+    from transformers import Trainer
+
+    class DecisionTrainer(Trainer):
+        def evaluation_loop(self, dataloader, description, *args, metric_key_prefix="eval", **kwargs):
+            output = super().evaluation_loop(
+                dataloader, description, *args, metric_key_prefix=metric_key_prefix, **kwargs
+            )
+            self.model.eval()
+            size = self.args.per_device_eval_batch_size
+            correct = {"decision_correct": 0, "decision_with_guard": 0}
+            for start in range(0, len(records), size):
+                batch = records[start : start + size]
+                prompts = [row["messages"][:-1] for row in batch]
+                answers = generate_answers(self.model, self.processing_class, prompts, max_new_tokens)
+                for row, answer in zip(batch, answers, strict=True):
+                    score = score_answer(answer, json.loads(row["messages"][-1]["content"]), row["context"])
+                    for name in correct:
+                        correct[name] += int(score[name])
+            for name, count in correct.items():
+                output.metrics[f"{metric_key_prefix}_{name}"] = count / len(records)
+            return output
+
+    return DecisionTrainer(**trainer_kwargs)
 
 
 def preflight(requested_device: str = "auto", requested_dtype: str = "auto") -> dict[str, Any]:
@@ -117,6 +154,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-length", type=int, default=2048)
     parser.add_argument("--max-steps", type=int, default=-1)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--answer-order", default="status-first", choices=ANSWER_ORDERS,
+        help="Key order of the answers the model learns to write; evaluate.py reads it from the run.",
+    )
+    parser.add_argument(
+        "--select-by", default="decision_with_guard", choices=SELECTION_METRICS,
+        help="Validation metric that picks the best checkpoint and drives early stopping.",
+    )
     parser.add_argument("--preflight-only", action="store_true")
     parser.add_argument("--validate-only", action="store_true")
     args = parser.parse_args()
@@ -149,13 +194,15 @@ def main() -> None:
         AutoTokenizer,
         DataCollatorForSeq2Seq,
         EarlyStoppingCallback,
-        Trainer,
         TrainingArguments,
         set_seed,
     )
 
     set_seed(args.seed)
-    splits = {name: read_records(args.data / f"{name}.jsonl") for name in ("train", "validation", "test")}
+    splits = {
+        name: with_answer_order(read_records(args.data / f"{name}.jsonl"), args.answer_order)
+        for name in ("train", "validation", "test")
+    }
     assert_disjoint(splits)
     for rows in splits.values():
         for row in rows:
@@ -225,7 +272,8 @@ def main() -> None:
         (args.data / "manifest.json").read_text(encoding="utf-8"), encoding="utf-8"
     )
 
-    trainer = Trainer(
+    trainer = decision_trainer(
+        records=splits["validation"],
         model=model,
         args=TrainingArguments(
             output_dir=str(args.output),
@@ -249,8 +297,8 @@ def main() -> None:
             save_strategy="epoch",
             save_total_limit=2,
             load_best_model_at_end=True,
-            metric_for_best_model="eval_loss",
-            greater_is_better=False,
+            metric_for_best_model=args.select_by,
+            greater_is_better=(args.select_by != "loss"),
             prediction_loss_only=True,
             logging_steps=10,
             report_to="none",
@@ -267,6 +315,8 @@ def main() -> None:
         callbacks=[EarlyStoppingCallback(early_stopping_patience=2)],
     )
     trainer.train()
+
+    print(f"Best checkpoint by {args.select_by}: {trainer.state.best_model_checkpoint} ({trainer.state.best_metric:.4f})")
 
     # Training selects on validation only. Test generation is an explicit later step.
     final = args.output / "adapter"

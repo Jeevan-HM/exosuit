@@ -50,7 +50,7 @@ show that the rules or the wording match what therapists mean. 6000 is a startin
 size, not a proven requirement: compare 1500, 3000, and 6000 on validation.
 
 `python3 verify_intent_data.py` also prints a word-matching baseline without any
-language model (23% exact on validation, 28% on test). A trained model must do far
+language model (19% exact on validation, 27% on test; 23% and 28% with `--data intent_data_v3_12k`). A trained model must do far
 better than that to be useful.
 
 ## Scoring and the limit guard
@@ -66,23 +66,55 @@ deterministic code, not left to the model. To re-score saved results without a G
 python3 evaluate.py --data intent_data_v2/validation.jsonl --rescore evaluations/phi4-12k-r16-validation.jsonl --output evaluations/phi4-12k-r16-validation-guard.jsonl
 ```
 
-## Next run: phi4-12k-v3 (Windows GPU)
+## Results so far (validation, 900 examples)
 
-Phi4-12k-r16 (12k examples, 8 epochs requested) reached 79.1% on validation, 93.3% with
-the guard. Training loss was near zero after epoch 1, and it read "pull ... back" as
-an increase because training only used "push {timing} back" (later). The training
-frames now include "back" meaning decrease, more vague-amount wording, and more stop
-wording. Validation and test files are unchanged, so results stay comparable.
+| Run | Training data | Raw correct | With guard |
+|---|---|---|---|
+| `phi4-12k-r16` | `intent_data_12k` | 79.1% | 93.3% |
+| `phi4-12k-v3` | `intent_data_v3_12k` | 55.9% | 71.7% |
+| `phi4-12k-v3-e8` | `intent_data_v3_12k` | 65.7% | 81.1% |
+
+There is one run per setup, so it is not known how much of the gap is the data and
+how much is run-to-run variation. The next runs measure that.
+
+## Next runs: two datasets, two seeds (Windows GPU)
+
+Two training defaults changed after these results:
+
+- `--answer-order status-first`: the model writes `status` before `changes`, so it
+  decides whether to propose, ask, or refuse before it writes an edit. The data files
+  are unchanged; answers are reordered when loaded. The order is saved with the run and
+  `evaluate.py` reads it from there. Older adapters keep their original order.
+- `--select-by decision_with_guard`: after each epoch the model answers the whole
+  validation set, and the best checkpoint and early stopping use the share correct
+  with the limit guard. `--select-by loss` restores the old behaviour.
+
+`intent_data_12k` is the dataset phi4-12k-r16 used (train.jsonl SHA-256 `d8cdf726...`).
+It cannot be rebuilt with the current `intent_phrases.py`, so keep that folder.
+`intent_data_v3_12k` has train.jsonl SHA-256 `d0715b6d...`.
+
+Short check that the new code runs on the GPU (accuracy will be poor):
 
 ```powershell
-.\.venv\Scripts\python.exe build_intent_data.py --output intent_data_v3_12k --train-size 12000
-.\.venv\Scripts\python.exe verify_intent_data.py --data intent_data_v3_12k
-.\.venv\Scripts\python.exe train.py --data intent_data_v3_12k --output runs\phi4-12k-v3 --epochs 2 --batch-size 16 --gradient-accumulation 1
-.\.venv\Scripts\python.exe evaluate.py --data intent_data_v2\validation.jsonl --adapter runs\phi4-12k-v3\adapter --output evaluations\phi4-12k-v3-validation.jsonl
+.\.venv\Scripts\python.exe build_intent_data.py --output intent_data_smoke --train-size 160 --eval-size 40
+.\.venv\Scripts\python.exe train.py --data intent_data_smoke --output runs\phi4-smoke-order --epochs 1 --batch-size 16 --gradient-accumulation 1
 ```
 
-Expected train.jsonl SHA-256: `d0715b6d81dd7cbcf977f5869286605b4f0c66a3dba50e1940905033bf209870`.
-Keep the test split for one final evaluation of the chosen adapter.
+Then the four runs, one after another:
+
+```powershell
+foreach ($seed in 42, 43) {
+  foreach ($set in "12k", "v3_12k") {
+    $run = "phi4-$set-status-s$seed"
+    .\.venv\Scripts\python.exe train.py --data "intent_data_$set" --output "runs\$run" --epochs 8 --batch-size 16 --gradient-accumulation 1 --seed $seed
+    if ($LASTEXITCODE -ne 0) { continue }
+    .\.venv\Scripts\python.exe evaluate.py --data intent_data_v2\validation.jsonl --adapter "runs\$run\adapter" --output "evaluations\$run-validation.jsonl"
+  }
+}
+```
+
+Checkpoints are now chosen on validation accuracy, so validation scores are slightly
+optimistic. Keep the test split for one final evaluation of the chosen adapter.
 
 ## Quick Start
 
