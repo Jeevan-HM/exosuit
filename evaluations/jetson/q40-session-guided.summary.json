@@ -1,0 +1,17 @@
+{
+  "requests": 20,
+  "median_seconds": 11.04,
+  "fastest_seconds": 5.12,
+  "slowest_seconds": 18.95,
+  "median_prompt_tokens_processed": 56.0,
+  "prompt_tokens_per_second": 6.27,
+  "median_answer_tokens": 7.0,
+  "answer_tokens_per_second": 4.31,
+  "lowest_available_memory_mb": 471,
+  "highest_swap_used_mb": 140,
+  "scenario": "session",
+  "short": false,
+  "guided": true,
+  "workers": 1,
+  "startup_seconds": 65.76
+}

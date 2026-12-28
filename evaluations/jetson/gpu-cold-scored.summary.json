@@ -1,0 +1,47 @@
+{
+  "rescored_from": "evaluations/jetson/gpu-cold.jsonl",
+  "counts": {
+    "examples": 5,
+    "json_valid": 5,
+    "contract_valid": 4,
+    "decision_correct": 4,
+    "decision_with_guard": 5
+  },
+  "rates": {
+    "json_valid": 1.0,
+    "contract_valid": 0.8,
+    "decision_correct": 0.8,
+    "decision_with_guard": 1.0
+  },
+  "by_kind": {
+    "other_unit": {
+      "examples": 1,
+      "json_valid": 1,
+      "contract_valid": 1,
+      "decision_correct": 1,
+      "decision_with_guard": 1
+    },
+    "step_over_limit": {
+      "examples": 1,
+      "json_valid": 1,
+      "contract_valid": 0,
+      "decision_correct": 0,
+      "decision_with_guard": 1
+    },
+    "rel_timing": {
+      "examples": 2,
+      "json_valid": 2,
+      "contract_valid": 2,
+      "decision_correct": 2,
+      "decision_with_guard": 2
+    },
+    "revise_proposal": {
+      "examples": 1,
+      "json_valid": 1,
+      "contract_valid": 1,
+      "decision_correct": 1,
+      "decision_with_guard": 1
+    }
+  },
+  "limitations": "Exact structured decision score, ignoring explanation/question wording. decision_correct scores the raw model; decision_with_guard scores it after the deterministic limit guard. Synthetic sets measure only this generator's software tasks. Review the clinical intent and clarification wording separately. No hardware or patient validation."
+}
